@@ -1,6 +1,6 @@
 # Intent: account balances come from my shares
 
-**Status:** Draft
+**Status:** Accepted
 **Issue:** [#69](https://github.com/paruff/risk-parity-compass/issues/69)
 
 ## Problem
@@ -25,9 +25,9 @@ Example: 100 shares at $600.00 plus 200 shares at $95.00 plus $1,000 cash is an 
 - Works with the bundled prices. No new network requests.
 - Showing values before Run Analysis is a separate change, [#70](https://github.com/paruff/risk-parity-compass/issues/70).
 
-## Open questions
+## Questions, answered by the owner on 2026-12-25
 
-- What happens to balances people have already typed, when there are no shares to go with them?
-- What about someone planning retirement who knows a balance but not the shares: keep a typed balance as an option, or drop it?
-- What does an account show when one of its tickers has no price?
-- The 5% mismatch warning catches typing errors today. With nothing to compare against, should something replace it?
+- **Balances already typed, with no shares to go with them:** keep them.
+- **Someone who knows a balance but not the shares:** can still type a balance, clearly labeled as typed.
+- **A ticker with no price:** show that it has no price and count it as $0 for now. The app should be able to pull that price, so this gets revisited.
+- **The 5% mismatch warning:** replace it with a warning when an edit makes an account's value jump.
