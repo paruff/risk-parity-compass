@@ -85,6 +85,7 @@ Everything you enter stays in your browser's `localStorage`; there is no server,
 | End-to-end | `npm run test:e2e` | must pass |
 | Lint | `npm run lint` | 0 errors |
 | Format | `npm run format` | Prettier clean |
+| Docs | `npm run docs:check` | links resolve, stages in order |
 | Build | `npm run build` | must succeed |
 | Lighthouse | CI | perf ≥ 0.9, a11y ≥ 0.95, best practices ≥ 0.9, SEO ≥ 0.9 |
 

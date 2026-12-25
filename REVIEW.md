@@ -8,7 +8,7 @@ This repo has already shipped ten Critical arithmetic defects behind green CI (`
 
 1. Read the PR description and the linked issue, its `docs/changes/` folder if it has one, and the contracts in `docs/spec.md`.
 2. `git diff main...HEAD`; read every changed line, not just the summary.
-3. Run the gates (all with `env -u NODE_OPTIONS`): `npm test`, `npm run lint`, `npm run format`, `npm run build`, `npm run test:e2e`.
+3. Run the gates (all with `env -u NODE_OPTIONS`): `npm test`, `npm run lint`, `npm run format`, `npm run docs:check`, `npm run build`, `npm run test:e2e`.
 4. For any finance change, **execute the function** with realistic inputs and compare to a hand/closed-form value. Record the command and output in the finding.
 5. Report findings with severity, `file:line`, a concrete failing scenario, and a suggested fix.
 
@@ -60,7 +60,7 @@ This is a client-only app with no accounts, but it handles financial data and un
 - [ ] **Mocks are realistic.** Yahoo mocks carry timestamps and enough points (≥ 600 monthly for a 30-year horizon); a mock that cannot satisfy the code path is a test bug.
 - [ ] **E2E asserts values.** Metric cells match `/^\d+(\.\d+)?%$/`; zero `NaN`; error banner absent. Ambiguous selectors (`has-text("Calculate")` also matches "Recalculate") are a defect.
 - [ ] **Spec conformance.** Behaviour matches `docs/spec.md` §3 contracts; a deliberate deviation is recorded in the spec.
-- [ ] **Change folder.** The diff matches the accepted `spec.md` and `plan.md`. If there is no folder, the change really does leave `docs/prd.md` and `docs/spec.md` contracts alone.
+- [ ] **Change folder.** The diff matches the accepted `spec.md` and `plan.md`. If there is no folder, the change really does not build, add or alter a requirement in `docs/prd.md` or a contract in `docs/spec.md`.
 - [ ] **Docs match code.** README, `Known Limitations.md`, `docs/prd.md`, and test counts quoted anywhere.
 
 ## 4. Design and accessibility

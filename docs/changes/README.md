@@ -12,7 +12,7 @@ Each larger change gets a folder here, `docs/changes/<issue>-<short-name>/`, for
 
 ## Rules
 
-- **When a folder is needed:** the change adds or alters a requirement in `docs/prd.md` or a contract in `docs/spec.md`. Anything else needs only an issue.
+- **When a folder is needed:** the change builds, adds or alters a requirement in `docs/prd.md` or a contract in `docs/spec.md`. Anything else needs only an issue.
 - **Who accepts:** the owner. An agent writes `**Status:** Accepted` only after the owner has said so.
 - **Status line:** every file has one, either `**Status:** Draft` or `**Status:** Accepted`.
 - **If the work departs from the plan,** update `plan.md` in the same commit.
