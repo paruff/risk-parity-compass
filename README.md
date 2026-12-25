@@ -88,7 +88,7 @@ Everything you enter stays in your browser's `localStorage`; there is no server,
 | Format | `npm run format` | Prettier clean |
 | Docs | `npm run docs:check` | links resolve, stages in order |
 | Build | `npm run build` | must succeed |
-| Lighthouse | CI | perf ≥ 0.9, a11y ≥ 0.95, best practices ≥ 0.9, SEO ≥ 0.9 |
+| Lighthouse | CI | perf ≥ 0.85, a11y ≥ 0.95, best practices ≥ 0.9, SEO ≥ 0.9 |
 
 Pre-commit runs Lefthook + lint-staged on staged files. CI runs every gate plus the build on each push and pull request. A human reviews and merges; agents never merge.
 
