@@ -30,6 +30,5 @@ Values only. How far I am from my target still appears after Run Analysis, and g
 
 ## Open questions
 
-- When prices load but differ from those used in the last analysis, which does Holdings show? Suggested: the newest, with the "inputs changed" prompt if they differ.
 - If tickers have different price dates, which date is shown? Suggested: the oldest, naming the ticker.
 - Holdings outside the ticker list are hidden today. Suggested: leave that to #69, which shows and prices them.
