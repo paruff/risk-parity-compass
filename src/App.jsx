@@ -25,6 +25,9 @@ import {
   taxLocationWaterfall,
   generateTrades,
   cashAfterTrades,
+  valueByTicker,
+  unpricedHoldings,
+  oldestQuote,
   correlationMatrix,
   riskContribution,
   simulatePerformance,
@@ -244,15 +247,7 @@ export default function App() {
   );
 
   // ── Compute current weights from holdings
-  const currentValueByTicker = {};
-  for (const holdings of Object.values(currentHoldings)) {
-    for (const [ticker, shares] of Object.entries(holdings)) {
-      if (shares > 0 && prices[ticker]) {
-        currentValueByTicker[ticker] =
-          (currentValueByTicker[ticker] ?? 0) + shares * prices[ticker];
-      }
-    }
-  }
+  const currentValueByTicker = valueByTicker(currentHoldings, prices);
   // Cash left per account after the trades, only for accounts where cash was entered.
   const cashLeft = Object.fromEntries(
     Object.entries(cashAfterTrades(currentHoldings, trades)).filter(

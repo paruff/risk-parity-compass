@@ -269,6 +269,42 @@ function holdingsValue(held = {}, prices = {}) {
   return { invested, cash: Math.max(0, held[CASH] ?? 0) };
 }
 
+// Dollars per ticker across all accounts, for tickers with a price. Cash is not a ticker.
+function valueByTicker(currentHoldings = {}, prices = {}) {
+  const values = {};
+  for (const held of Object.values(currentHoldings)) {
+    for (const [ticker, shares] of Object.entries(held)) {
+      if (ticker !== CASH && shares > 0 && prices[ticker]) {
+        values[ticker] = (values[ticker] ?? 0) + shares * prices[ticker];
+      }
+    }
+  }
+  return values;
+}
+
+// Held tickers a total leaves out: listed ones with no price, and ones outside the ticker list.
+function unpricedHoldings(currentHoldings = {}, tickers = [], prices = {}) {
+  const held = new Set();
+  for (const account of Object.values(currentHoldings)) {
+    for (const [ticker, shares] of Object.entries(account)) {
+      if (ticker !== CASH && shares > 0) held.add(ticker);
+    }
+  }
+  return {
+    noPrice: [...held].filter(t => tickers.includes(t) && !prices[t]),
+    notListed: [...held].filter(t => !tickers.includes(t)),
+  };
+}
+
+// The oldest collection date among the listed tickers' quotes ({ [ticker]: { price, asOf } }).
+function oldestQuote(tickers = [], quotes = {}) {
+  const dated = tickers.filter(t => quotes[t]?.asOf);
+  if (dated.length === 0) return null;
+  const asOf = dated.map(t => quotes[t].asOf).sort()[0];
+  const oldest = dated.filter(t => quotes[t].asOf === asOf);
+  return { asOf, tickers: oldest, mixed: oldest.length < dated.length };
+}
+
 // Share-entry sanity check (#64). Weights are of the stated balance (total when none is stated);
 // warns when invested + cash is more than `tolerance` of the balance away, e.g. a 100 vs 1000 typo.
 function validateAccount(held = {}, prices = {}, balance = 0, tolerance = 0.05) {
@@ -766,11 +802,22 @@ const fmt = {
       : `$${v.toFixed(2)}`,
   shares: v => v.toFixed(2),
   vol: v => `${(v * 100).toFixed(1)}%`,
+  // A calendar date such as '2026-10-28'. UTC on both sides, or US time zones show the day before.
+  day: iso =>
+    new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-US', {
+      timeZone: 'UTC',
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric',
+    }),
 };
 
 export {
   CASH,
   holdingsValue,
+  valueByTicker,
+  unpricedHoldings,
+  oldestQuote,
   validateAccount,
   positionDrift,
   cashAfterTrades,
