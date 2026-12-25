@@ -34,22 +34,47 @@ describe('yearlyWithdrawals', () => {
   it('takes one year of RMD, not twelve', () => {
     // $48,000 from taxable covers the spend; the RMD is still due: 500,000 / 26.5 = 18,867.92
     const r = yearlyWithdrawals({ Taxable: 1e6, [TRAD]: 5e5, 'Roth IRA': 0 }, 48000, {
-      birthYear: 1955,
+      birthYear: 1953,
+      currentYear: 2026,
     });
     expect(r.byAccount.Taxable).toBe(48000);
     expect(r.byAccount[TRAD]).toBeCloseTo(18867.92, 2);
     expect(r.totalSpend).toBeCloseTo(66867.92, 2);
   });
+  it.each([
+    // [birth year, age in 2026, RMD on $500,000]
+    [1940, 86, 32894.74], // 500,000 / 15.2
+    [1951, 75, 20325.2], // 500,000 / 24.6
+    [1954, 72, 0], // starts at 73
+    [1959, 67, 0],
+  ])('uses the age reached this year: born %i, age %i', (birthYear, _age, rmd) => {
+    const r = yearlyWithdrawals({ Taxable: 1e6, [TRAD]: 5e5, 'Roth IRA': 0 }, 48000, {
+      birthYear,
+      currentYear: 2026,
+    });
+    expect(r.byAccount[TRAD]).toBeCloseTo(rmd, 2);
+  });
+  it('waits until 75 for people born in 1960 or later', () => {
+    const rmdIn = currentYear =>
+      yearlyWithdrawals({ Taxable: 1e6, [TRAD]: 5e5, 'Roth IRA': 0 }, 48000, {
+        birthYear: 1960,
+        currentYear,
+      }).byAccount[TRAD];
+    expect(rmdIn(2034)).toBe(0);
+    expect(rmdIn(2035)).toBeCloseTo(20325.2, 2);
+  });
   it('never plans more in a year than an account holds', () => {
     // $10,000 taxable, then 38,000 of the 48,000 from traditional
     const r = yearlyWithdrawals({ Taxable: 10000, [TRAD]: 5e5, 'Roth IRA': 1e5 }, 48000, {
       birthYear: 1965,
+      currentYear: 2026,
     });
     expect(r.byAccount).toEqual({ Taxable: 10000, [TRAD]: 38000, 'Roth IRA': 0 });
   });
   it('fills $44,000 of bracket a year, then taxable', () => {
     const r = yearlyWithdrawals({ Taxable: 5e5, [TRAD]: 5e5, 'Roth IRA': 0 }, 60000, {
       birthYear: 1965,
+      currentYear: 2026,
       strategy: 'bracket-fill',
     });
     expect(r.byAccount).toEqual({ Taxable: 16000, [TRAD]: 44000, 'Roth IRA': 0 });

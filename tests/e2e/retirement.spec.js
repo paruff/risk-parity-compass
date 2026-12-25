@@ -140,7 +140,7 @@ test('No comparison is shown when the guardrail is None', async ({ page }) => {
 
 test('withdrawal table shows one year per account, net of Social Security', async ({ page }) => {
   // Worked by hand: 4,000 - 2,500 already being paid = 1,500 x 12 = $18,000 from taxable.
-  // Born 1955, so an RMD is still due: 500,000 / 26.5 = $18,868. Total $36,868.
+  // Aged 86 this year, so an RMD is still due: 500,000 / 15.2 = $32,895. Total $50,895.
   await page.fill('#acct-Taxable', '1000000');
   await page.locator('[id="acct-Traditional IRA / 401k"]').fill('500000');
   await page.locator('[id="acct-Roth IRA"]').fill('0');
@@ -148,16 +148,16 @@ test('withdrawal table shows one year per account, net of Social Security', asyn
   await expect(page.getByText('Risk Parity Weights')).toBeVisible({ timeout: 60000 });
   await page.click('button:has-text("Retirement")');
   await page.fill('#ret-monthly-spend', '4000');
-  await page.fill('#ret-birth-year', '1955');
+  await page.fill('#ret-birth-year', String(new Date().getFullYear() - 86));
   await page.fill('#ret-ss-monthly', '2500');
   await clickRetirementCalculate(page);
   const table = page.getByRole('table', { name: 'Yearly withdrawals' });
   await expect(table.locator('tbody tr')).toHaveText(
     [
       'Taxable$18,000——$18,000',
-      'Traditional IRA / 401k—$18,868—$18,868',
+      'Traditional IRA / 401k—$32,895—$32,895',
       'Roth IRA———$0.00',
-      'Yearly Total$18,000$18,868$0.00$36,868',
+      'Yearly Total$18,000$32,895$0.00$50,895',
     ],
     { timeout: 90000 }
   );
