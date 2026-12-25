@@ -20,6 +20,14 @@ async function open(page, { held = {}, tickers = ['SPY', 'TLT'], prices = {}, sa
 }
 
 const card = page => page.getByTestId('holdings-value');
+const also = page => page.getByTestId('also-held-Taxable');
+
+async function analyse(page) {
+  await page.click('button:has-text("Run Analysis")');
+  await expect(page.locator('text=Risk Parity Weights')).toBeVisible({ timeout: 15000 });
+  await page.click('button:has-text("Current Holdings")');
+}
+
 const savedQuote = (ticker, price) => ({
   [`${ticker}|1y`]: {
     ticker,
@@ -52,10 +60,12 @@ test.describe('Values on load', () => {
     await expect(card(page)).toContainText('Total tracked (incl. cash): $80,000');
   });
 
-  test('says when a holding is outside the ticker list', async ({ page }) => {
+  test('values and counts a holding outside the ticker list', async ({ page }) => {
     await open(page, { held: { VNQ: 40 } });
-    await expect(card(page)).toContainText('Not included: VNQ. These are not in your ticker list.');
-    await expect(card(page)).toContainText('Total tracked (incl. cash): $80,000');
+    // 40 x $90 = $3,600 on top of $80,000
+    await expect(also(page)).toContainText('≈ $3,600');
+    await expect(also(page)).toContainText('Not in your target list. Add it to keep it.');
+    await expect(card(page)).toContainText('Total tracked (incl. cash): $83,600');
   });
 
   test('shows the note even when nothing held has a value', async ({ page }) => {
@@ -99,28 +109,18 @@ test.describe('Values on load', () => {
     await expect(card(page)).not.toContainText('No price for');
   });
 
-  test('stops counting a ticker removed after an analysis', async ({ page }) => {
+  test('keeps counting a ticker removed after an analysis', async ({ page }) => {
     await open(page);
-    await page.click('button:has-text("Run Analysis")');
-    await expect(page.locator('text=Risk Parity Weights')).toBeVisible({ timeout: 15000 });
-    await page.click('button:has-text("Current Holdings")');
-    await page
-      .getByLabel(/tickers/i)
-      .first()
-      .fill('SPY');
-    await page
-      .getByLabel(/tickers/i)
-      .first()
-      .press('Enter');
-    await expect(card(page)).toContainText('Not included: TLT.');
-    await expect(card(page)).toContainText('Total tracked (incl. cash): $61,000');
+    await analyse(page);
+    await page.locator('#tickers-input').fill('SPY');
+    await page.locator('#tickers-input').press('Enter');
+    await expect(also(page)).toContainText('≈ $19,000');
+    await expect(card(page)).toContainText('Total tracked (incl. cash): $80,000');
   });
 
   test('a typed override changes the value at once', async ({ page }) => {
     await open(page, { prices: { SPY: null }, saved: savedQuote('SPY', 600) });
-    await page.click('button:has-text("Run Analysis")');
-    await expect(page.locator('text=Risk Parity Weights')).toBeVisible({ timeout: 15000 });
-    await page.click('button:has-text("Current Holdings")');
+    await analyse(page);
     await expect(card(page)).toContainText('$80,000');
     await page.getByLabel('Override price for SPY').fill('610');
     await expect(card(page)).toContainText('$61,000');
@@ -132,6 +132,51 @@ test.describe('Values on load', () => {
     await expect(card(page)).toContainText('No price for XYZ');
     const results = await new AxeBuilder({ page }).analyze();
     expect(results.violations).toEqual([]);
+  });
+});
+
+test.describe('Holdings outside the ticker list', () => {
+  test('Run Analysis suggests selling them from the account that holds them', async ({ page }) => {
+    await open(page, { held: { VNQ: 40 } });
+    await analyse(page);
+    await page.getByRole('tab', { name: /^Trades/ }).click();
+    const row = page.locator('#panel-trades tr', { hasText: 'VNQ' });
+    await expect(row).toContainText('SELL');
+    await expect(row).toContainText('40.00');
+    await expect(row).toContainText('Taxable');
+  });
+
+  test('one without a price does not stop the analysis or trade', async ({ page }) => {
+    await open(page, { held: { XYZ: 50 } });
+    await expect(also(page)).toContainText('No price, counted as $0');
+    await analyse(page);
+    await expect(also(page)).toContainText('No price, counted as $0');
+    await page.getByRole('tab', { name: /^Trades/ }).click();
+    await expect(page.locator('#panel-trades tr', { hasText: 'SPY' }).first()).toBeVisible();
+    await expect(page.locator('#panel-trades tr', { hasText: 'XYZ' })).toHaveCount(0);
+  });
+
+  test('one without a price is not marked in the ticker list', async ({ page }) => {
+    await open(page, { held: { XYZ: 50 } });
+    await expect(also(page)).toContainText('No price');
+    await expect(page.getByText('✗')).toHaveCount(0);
+  });
+
+  test('stay visible after loading a template that drops them', async ({ page }) => {
+    await open(page);
+    await page.getByRole('tab', { name: 'Portfolios' }).click();
+    await page.getByRole('button', { name: 'Load Permanent Portfolio' }).click();
+    await expect(page.locator('#tickers-input')).not.toHaveValue('SPY, TLT');
+    await page.getByRole('tab', { name: 'Current Holdings' }).click();
+    await expect(also(page)).toContainText('≈ $60,000');
+  });
+
+  test('a row stays while its box is emptied and retyped', async ({ page }) => {
+    await open(page, { held: { VNQ: 40 } });
+    await page.fill('#holding-Taxable-VNQ', '');
+    await expect(page.locator('#holding-Taxable-VNQ')).toBeVisible();
+    await page.fill('#holding-Taxable-VNQ', '10');
+    await expect(card(page)).toContainText('Total tracked (incl. cash): $80,900');
   });
 });
 

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { CASH, fmt, oldestQuote, unpricedHoldings, valueByTicker } from '../finance';
+import { CASH, fmt, heldTickers, oldestQuote, unpricedHoldings, valueByTicker } from '../finance';
 
 // Hand-computed: 100 SPY @ $600 = $60,000 and 200 TLT @ $95 = $19,000.
 const prices = { SPY: 600, TLT: 95 };
@@ -48,18 +48,25 @@ describe('oldestQuote', () => {
   });
 });
 
+describe('heldTickers', () => {
+  it('lists each ticker once across accounts, in the order found', () => {
+    const held = { Taxable: { ...taxable, VNQ: 40 }, 'Roth IRA': { VNQ: 1, GLD: 5, SPY: 2 } };
+    expect(heldTickers(held)).toEqual(['SPY', 'TLT', 'VNQ', 'GLD']);
+  });
+
+  it('leaves out zero shares and cash', () => {
+    expect(heldTickers({ Taxable: { SPY: 0, [CASH]: 1000 }, 'Roth IRA': {} })).toEqual([]);
+  });
+});
+
 describe('unpricedHoldings', () => {
-  it('separates listed tickers with no price from tickers outside the list', () => {
-    const held = { Taxable: { ...taxable, XYZ: 50, VNQ: 40 }, 'Roth IRA': { XYZ: 5, VNQ: 1 } };
-    expect(unpricedHoldings(held, ['SPY', 'TLT', 'XYZ'], prices)).toEqual({
-      noPrice: ['XYZ'],
-      notListed: ['VNQ'],
-    });
+  it('lists held tickers with no price', () => {
+    const held = { Taxable: { ...taxable, XYZ: 50 }, 'Roth IRA': { XYZ: 5 } };
+    expect(unpricedHoldings(held, prices)).toEqual(['XYZ']);
   });
 
   it('ignores zero shares and cash', () => {
-    const held = { Taxable: { XYZ: 0, VNQ: 0, [CASH]: 1000 } };
-    expect(unpricedHoldings(held, ['XYZ'], {})).toEqual({ noPrice: [], notListed: [] });
+    expect(unpricedHoldings({ Taxable: { XYZ: 0, [CASH]: 1000 } }, {})).toEqual([]);
   });
 });
 
