@@ -611,6 +611,7 @@ export default function App() {
     extraTemplateIds,
     comparisonMode,
     prefs,
+    learning,
   });
 
   const downloadPlan = () => {
@@ -635,9 +636,12 @@ export default function App() {
     if (state.threshold) setThreshold(state.threshold);
     if (state.accounts) setAccounts(state.accounts);
     if (state.currentHoldings) setCurrentHoldings(state.currentHoldings);
-    if (state.retirement) setRetirement(state.retirement);
+    if (state.retirement) setRetirement(r => ({ ...r, ...state.retirement }));
     if (state.prefs) setPrefs(p => ({ ...p, ...state.prefs }));
     if (state.learning) setLearning(state.learning);
+    if (state.selectedTemplateId !== undefined) setSelectedTemplateId(state.selectedTemplateId);
+    if (state.extraTemplateIds) setExtraTemplateIds(state.extraTemplateIds);
+    if (state.comparisonMode !== undefined) setComparisonMode(state.comparisonMode);
     if (imported.length) persistScenarios(imported);
   };
 
