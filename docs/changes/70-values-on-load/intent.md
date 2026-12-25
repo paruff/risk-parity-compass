@@ -1,6 +1,6 @@
 # Intent: show what my shares are worth when I open the app
 
-**Status:** Draft
+**Status:** Accepted
 **Issue:** [#70](https://github.com/paruff/risk-parity-compass/issues/70)
 
 ## Problem
@@ -28,7 +28,7 @@ Values only. How far I am from my target still appears after Run Analysis, and g
 - Typed account balances keep working as they do today. Replacing them is #69.
 - One missing price does not stop the others from showing.
 
-## Open questions
+## Questions, answered by the owner on 2026-12-25
 
-- If tickers have different price dates, which date is shown? Suggested: the oldest, naming the ticker.
-- Holdings outside the ticker list are hidden today. Suggested: leave that to #69, which shows and prices them.
+- **Tickers with different price dates:** show the oldest date and name the ticker.
+- **Holdings outside the ticker list:** leave them to #69. Until then, a short note says when some exist and are not in the total.
