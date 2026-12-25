@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { computeOverlap, correlationMatrix, fetchMonthlyHistory } from './utils/finance';
 import { buildPortfolioPath } from './utils/portfolioPath';
-import { rollingWithdrawalRates } from './utils/withdrawal';
+import { rollingWithdrawalRates, spendPlan } from './utils/withdrawal';
 import { rollingLongRun } from './utils/longRun';
 import {
   PORTFOLIO_TEMPLATES,
@@ -25,7 +25,8 @@ const METRICS = [
   { key: 'maxDrawdown', label: 'Max Drawdown', short: 'Drawdown', digits: 1 },
 ];
 
-async function portfolioMetrics(weights, histories, retirement, totalValue) {
+// plan: { horizonYears, inflationRate, netMonthlySpend, laterIncome }, as the Retirement tab uses.
+async function portfolioMetrics(weights, histories, plan, totalValue) {
   const tickers = Object.keys(weights);
   const picked = {};
   for (const t of tickers) {
@@ -37,15 +38,17 @@ async function portfolioMetrics(weights, histories, retirement, totalValue) {
   const path = buildPortfolioPath(aligned, weights, totalValue);
   const rolling =
     rollingLongRun(weights, totalValue, {
-      horizonYears: retirement.horizonYears,
-      inflationRate: retirement.inflationRate,
-      annualSpend: retirement.monthlySpend * 12,
+      horizonYears: plan.horizonYears,
+      inflationRate: plan.inflationRate,
+      annualSpend: plan.netMonthlySpend * 12,
+      laterIncome: plan.laterIncome,
     }) ??
     rollingWithdrawalRates(path, {
-      horizonYears: retirement.horizonYears,
+      horizonYears: plan.horizonYears,
       periodsPerYear: 12,
-      inflationRate: retirement.inflationRate,
-      monthlySpend: retirement.monthlySpend,
+      inflationRate: plan.inflationRate,
+      monthlySpend: plan.netMonthlySpend,
+      laterIncome: plan.laterIncome,
     });
   return { ...rolling, effectiveYears, corr: correlationMatrix(aligned) };
 }
@@ -85,7 +88,14 @@ export default function PortfoliosTab({
   );
 
   const horizonYears = retirement.horizonYears;
-  const inflationRate = retirement.inflationRate;
+  const { netMonthlySpend, laterIncome } = spendPlan(retirement, new Date().getFullYear());
+  // A string, so the effect below re-runs only when a value it uses changes.
+  const planKey = JSON.stringify({
+    horizonYears,
+    inflationRate: retirement.inflationRate,
+    netMonthlySpend,
+    laterIncome,
+  });
   useEffect(() => {
     if (compared.length === 0 || analysisState !== 'done' || totalValue <= 0) {
       setResult({ status: 'idle' });
@@ -115,11 +125,11 @@ export default function PortfoliosTab({
           }
         });
         if (failed.length > 0) throw new Error(`Could not load history for ${failed.join(', ')}`);
-        const opts = { horizonYears, inflationRate };
-        const current = await portfolioMetrics(targetWeights, histories, opts, totalValue);
+        const plan = JSON.parse(planKey);
+        const current = await portfolioMetrics(targetWeights, histories, plan, totalValue);
         const templates = {};
         for (const t of compared) {
-          templates[t.id] = await portfolioMetrics(t.allocations, histories, opts, totalValue);
+          templates[t.id] = await portfolioMetrics(t.allocations, histories, plan, totalValue);
         }
         if (!cancelled) setResult({ status: 'done', key: comparedKey, current, templates });
       } catch (e) {
@@ -131,7 +141,7 @@ export default function PortfoliosTab({
     };
     // comparedKey stands in for the compared array identity
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [comparedKey, analysisState, targetWeights, totalValue, horizonYears, inflationRate]);
+  }, [comparedKey, analysisState, targetWeights, totalValue, planKey]);
 
   const toggleExtra = id => {
     setExtraTemplateIds(prev =>

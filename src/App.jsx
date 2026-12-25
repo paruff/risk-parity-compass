@@ -39,6 +39,7 @@ import {
   rollingWithdrawalRates,
   monteCarloWithWithdrawals,
   requiredMinimumDistribution,
+  spendPlan,
 } from './utils/withdrawal';
 import { buildPortfolioPath } from './utils/portfolioPath';
 import { getTemplate } from './utils/portfolios';
@@ -138,7 +139,6 @@ export default function App() {
     monthlySpend: 4000,
     inflationRate: 0.03,
     horizonYears: 30,
-    legacyTarget: 0,
     socialSecurityMonthly: 0,
     pensionMonthly: 0,
     cashBufferMonths: 12,
@@ -153,6 +153,8 @@ export default function App() {
   });
   const [retirementResults, setRetirementResults] = useState(null);
   const [retirementCalculating, setRetirementCalculating] = useState(false);
+  // Kept with each projection, to tell when what is on screen no longer matches it.
+  const retirementInputs = JSON.stringify({ retirement, accounts });
 
   // ── Load persisted state
   useEffect(() => {
@@ -335,6 +337,7 @@ export default function App() {
       setTargetWeights(weights);
       setTargetAllocation(allocation);
       setTrades(newTrades);
+      setRetirementResults(null); // projected from the previous targets
       setCorrMatrix(corr);
       setRiskContrib(rc);
       setPerfData(perf);
@@ -386,14 +389,9 @@ export default function App() {
       const portfolioValues = buildPortfolioPath(aligned, targetWeights, totalValue);
 
       // Apply income floor (SS/pension)
-      const { netSpend } = await import('./utils/withdrawal');
-      const { netMonthlySpend, bridgeYears } = netSpend(
-        retirement.monthlySpend,
-        retirement.socialSecurityMonthly,
-        retirement.pensionMonthly,
-        retirement.socialSecurityStartAge ?? 67,
-        retirement.pensionStartAge ?? 65,
-        new Date().getFullYear() - (retirement.birthYear ?? 1960)
+      const { netMonthlySpend, bridgeYears, laterIncome, currentAge } = spendPlan(
+        retirement,
+        new Date().getFullYear()
       );
 
       // Rolling SWR/PWR
@@ -403,16 +401,15 @@ export default function App() {
           horizonYears: retirement.horizonYears,
           inflationRate: retirement.inflationRate,
           annualSpend: netMonthlySpend * 12,
+          laterIncome,
         }) ??
         rollingWithdrawalRates(portfolioValues, {
           horizonYears: retirement.horizonYears,
           periodsPerYear: 12,
           inflationRate: retirement.inflationRate,
           monthlySpend: netMonthlySpend,
+          laterIncome,
         });
-
-      // Current age for guardrails
-      const currentAge = new Date().getFullYear() - (retirement.birthYear ?? 1960);
 
       // RMD for each traditional account (exclude Roth IRA)
       const RMD_ACCOUNT_TYPES = ['Traditional IRA / 401k'];
@@ -446,6 +443,7 @@ export default function App() {
           simulations: 200,
           steps: retirement.horizonYears * 12,
           monthlySpend: netMonthlySpend,
+          laterIncome,
           inflationRate: retirement.inflationRate,
           driftMode: retirement.driftMode,
           bootstrap,
@@ -476,10 +474,12 @@ export default function App() {
         guardrail: retirement.guardrail,
         startingValue: totalValue,
         age: currentAge,
+        laterIncome,
       });
 
       setRetirementResults({
         ...rolling,
+        inputs: retirementInputs,
         effectiveYears,
         limitedBy,
         bridgeYears,
@@ -503,7 +503,17 @@ export default function App() {
     } finally {
       setRetirementCalculating(false);
     }
-  }, [analysisState, tickers, targetWeights, vols, corrMatrix, accounts, totalValue, retirement]);
+  }, [
+    analysisState,
+    tickers,
+    targetWeights,
+    vols,
+    corrMatrix,
+    accounts,
+    totalValue,
+    retirement,
+    retirementInputs,
+  ]);
 
   // ── Load a portfolio template: replace tickers, then re-run analysis once they apply
   const loadTemplate = id => {
@@ -1388,6 +1398,7 @@ export default function App() {
               retirement={retirement}
               retirementCalculating={retirementCalculating}
               retirementResults={retirementResults}
+              resultsOutdated={retirementResults?.inputs !== retirementInputs}
               setRetirement={setRetirement}
             />
           )}

@@ -176,3 +176,25 @@ test('a failed calculation can be retried', async ({ page }) => {
   await expect(page.getByTestId('metric-swr')).toHaveText(/^\d+(\.\d+)?%$/, { timeout: 90000 });
   await expect(page.locator('#panel-retirement [role="alert"]')).toHaveCount(0);
 });
+
+test('results are marked outdated when inputs change, and cleared by a new analysis', async ({
+  page,
+}) => {
+  await page.click('button:has-text("Run Analysis")');
+  await expect(page.getByText('Risk Parity Weights')).toBeVisible({ timeout: 60000 });
+  await page.click('button:has-text("Retirement")');
+  await clickRetirementCalculate(page);
+  await expect(page.getByTestId('metric-swr')).toBeVisible({ timeout: 90000 });
+  const notice = page.getByText('Inputs changed since this projection');
+  await expect(notice).toHaveCount(0);
+  await page.fill('#ret-monthly-spend', '3000');
+  await expect(notice).toBeVisible();
+  await clickRetirementCalculate(page);
+  await expect(notice).toHaveCount(0);
+  await page.locator('#acct-Taxable').fill('300000');
+  await expect(notice).toBeVisible();
+  await page.getByRole('button', { name: 'Recalculate' }).click();
+  await expect(page.getByText('Risk Parity Weights')).toBeVisible({ timeout: 60000 });
+  await page.getByRole('tab', { name: 'Retirement' }).click();
+  await expect(page.getByTestId('metric-swr')).toHaveCount(0);
+});

@@ -51,9 +51,14 @@ export function longRunPath(weights, startValue = 1) {
 
 /**
  * Rolling SWR/PWR/success on the 1928-2025 proxy history (annual periods), or null when a
- * holding has no proxy. `annualSpend` is in dollars per year.
+ * holding has no proxy. `annualSpend` is in dollars per year; `laterIncome` amounts are per month,
+ * as spendPlan returns them.
  */
-export function rollingLongRun(weights, totalValue, { horizonYears, inflationRate, annualSpend }) {
+export function rollingLongRun(
+  weights,
+  totalValue,
+  { horizonYears, inflationRate, annualSpend, laterIncome = [] }
+) {
   const path = longRunPath(weights, totalValue);
   if (!path) return null;
   const r = rollingWithdrawalRates(path, {
@@ -61,6 +66,7 @@ export function rollingLongRun(weights, totalValue, { horizonYears, inflationRat
     periodsPerYear: 1,
     inflationRate,
     monthlySpend: annualSpend, // per-period spend; one period is a year here
+    laterIncome: laterIncome.map(x => ({ ...x, amount: x.amount * 12 })),
   });
   return { ...r, effectiveYears: path.length - 1, basis: 'long-run' };
 }

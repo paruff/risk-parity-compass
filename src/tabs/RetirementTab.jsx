@@ -17,6 +17,7 @@ export default function RetirementTab({
   retirement,
   retirementCalculating,
   retirementResults,
+  resultsOutdated,
   setRetirement,
 }) {
   // What to take from each account this year, after Social Security and pension income.
@@ -114,26 +115,6 @@ export default function RetirementTab({
                     min={1}
                     max={50}
                     step={1}
-                  />
-                </div>
-                <div>
-                  <label style={S.label} htmlFor="ret-legacy-target">
-                    Legacy Target
-                  </label>
-                  <input
-                    id="ret-legacy-target"
-                    type="number"
-                    className="sd-input"
-                    style={S.input}
-                    value={retirement.legacyTarget}
-                    onChange={e =>
-                      setRetirement(r => ({
-                        ...r,
-                        legacyTarget: parseFloat(e.target.value) || 0,
-                      }))
-                    }
-                    min={0}
-                    step={1000}
                   />
                 </div>
                 <div>
@@ -349,6 +330,11 @@ export default function RetirementTab({
             {/* Results */}
             {yearly && (
               <div>
+                {resultsOutdated && (
+                  <div style={S.warning} role="status">
+                    Inputs changed since this projection. Click Calculate to update it.
+                  </div>
+                )}
                 <div
                   role="status"
                   data-testid="history-windows"
