@@ -1,6 +1,6 @@
 # Spec: show what my shares are worth when I open the app
 
-**Status:** Draft
+**Status:** Accepted
 **Intent:** [intent.md](intent.md)
 
 ## Requirements
