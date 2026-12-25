@@ -1,6 +1,6 @@
 # Plan: show what my shares are worth when I open the app
 
-**Status:** Draft
+**Status:** Accepted
 **Spec:** [spec.md](spec.md)
 
 One branch, `feat/70-values-on-load`, and one pull request that closes #70. Build #69 straight after, because the mismatch warning shows more often in between.
