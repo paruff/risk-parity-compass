@@ -8,7 +8,7 @@ This repo has already shipped ten Critical arithmetic defects behind green CI (`
 
 1. Read the PR description and the linked issue, its `docs/changes/` folder if it has one, and the contracts in `docs/spec.md`.
 2. `git diff main...HEAD`; read every changed line, not just the summary.
-3. Run the gates (all with `env -u NODE_OPTIONS`): `npm test`, `npm run lint`, `npm run format`, `npm run build`, `npm run test:e2e`.
+3. Run the gates (all with `env -u NODE_OPTIONS`): `npm test`, `npm run lint`, `npm run format`, `npm run docs:check`, `npm run build`, `npm run test:e2e`.
 4. For any finance change, **execute the function** with realistic inputs and compare to a hand/closed-form value. Record the command and output in the finding.
 5. Report findings with severity, `file:line`, a concrete failing scenario, and a suggested fix.
 

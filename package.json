@@ -21,6 +21,7 @@
     "lint": "eslint \"src/**/*.{js,jsx}\"",
     "format": "prettier --check src/",
     "format:fix": "prettier --write src/",
+    "docs:check": "node scripts/check-docs.mjs",
     "test": "vitest run",
     "test:ui": "vitest --ui",
     "test:e2e": "playwright test",
