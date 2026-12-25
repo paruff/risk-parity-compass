@@ -27,6 +27,7 @@ import {
   generateTrades,
   cashAfterTrades,
   valueByTicker,
+  heldTickers,
   unpricedHoldings,
   correlationMatrix,
   riskContribution,
@@ -219,6 +220,9 @@ export default function App() {
   );
   const isStale = analysisState === 'done' && lastRunSignature !== analysisSignature;
 
+  // Listed tickers, then anything else still held (a template may have dropped it from the list).
+  const pricedKey = [...new Set([...tickers, ...heldTickers(currentHoldings)])].join(',');
+
   // ── Debounced ticker validation
   useEffect(() => {
     const keepQuote = (t, quote) => {
@@ -226,20 +230,23 @@ export default function App() {
       setLoadedQuotes(q => ({ ...q, [t]: { price: quote.latestPrice, asOf: quote.asOf } }));
     };
     const timer = setTimeout(async () => {
-      const checks = tickers.map(async t => {
-        setTickerStatus(s => ({ ...s, [t]: 'pending' }));
-        try {
-          keepQuote(t, await fetchQuote(t, lookback));
-          setTickerStatus(s => ({ ...s, [t]: 'ok' }));
-        } catch {
-          keepQuote(t, getCachedQuote(t, lookback)); // last good quote, as Run Analysis uses
-          setTickerStatus(s => ({ ...s, [t]: 'error' }));
-        }
-      });
+      const checks = pricedKey
+        .split(',')
+        .filter(Boolean)
+        .map(async t => {
+          setTickerStatus(s => ({ ...s, [t]: 'pending' }));
+          try {
+            keepQuote(t, await fetchQuote(t, lookback));
+            setTickerStatus(s => ({ ...s, [t]: 'ok' }));
+          } catch {
+            keepQuote(t, getCachedQuote(t, lookback)); // last good quote, as Run Analysis uses
+            setTickerStatus(s => ({ ...s, [t]: 'error' }));
+          }
+        });
       await Promise.all(checks);
     }, 500);
     return () => clearTimeout(timer);
-  }, [tickers, lookback]);
+  }, [pricedKey, lookback]);
 
   // ── Retry countdown
   useEffect(() => {
@@ -257,13 +264,14 @@ export default function App() {
   // ── Compute current weights from holdings
   const currentValueByTicker = valueByTicker(currentHoldings, prices);
 
-  // Prices for showing values only, for listed tickers: typed override, analysis, then loaded.
+  // Prices for showing values only: typed override, analysis, then loaded.
   const displayPrices = {};
-  for (const t of tickers) {
+  const pricedTickers = pricedKey.split(',').filter(Boolean);
+  for (const t of pricedTickers) {
     const price = priceOverrides[t] > 0 ? priceOverrides[t] : prices[t] || loadedQuotes[t]?.price;
     if (price) displayPrices[t] = price;
   }
-  const { noPrice, notListed } = unpricedHoldings(currentHoldings, tickers, displayPrices);
+  const noPrice = unpricedHoldings(currentHoldings, displayPrices);
   const pricesLoading = noPrice.some(t => tickerStatus[t] !== 'error');
   // Cash left per account after the trades, only for accounts where cash was entered.
   const cashLeft = Object.fromEntries(
@@ -278,10 +286,14 @@ export default function App() {
     setAnalysisState('loading');
     setErrorMsg('');
     try {
-      const settled = await Promise.allSettled(tickers.map(t => fetchQuote(t, lookback)));
+      // Other held tickers are priced so they can be valued and sold, but get no target, and a
+      // missing price for one does not stop the analysis.
+      const others = heldTickers(currentHoldings).filter(t => !tickers.includes(t));
+      const wanted = [...tickers, ...others];
+      const settled = await Promise.allSettled(wanted.map(t => fetchQuote(t, lookback)));
       const stale = {};
       settled.forEach((r, i) => {
-        const t = tickers[i];
+        const t = wanted[i];
         if (r.status === 'fulfilled') return cacheQuote(r.value, lookback);
         const cached = getCachedQuote(t, lookback);
         if (cached) {
@@ -295,7 +307,7 @@ export default function App() {
         setFailedTicker(bad[0]);
         throw new Error(`Could not fetch data for ${bad.join(', ')}`);
       }
-      const results = settled.map(s => s.value);
+      const results = settled.filter(s => s.status === 'fulfilled').map(s => s.value);
 
       const newPrices = {};
       const newVols = {};
@@ -303,6 +315,7 @@ export default function App() {
       for (const r of results) {
         newPrices[r.ticker] =
           priceOverrides[r.ticker] > 0 ? priceOverrides[r.ticker] : r.latestPrice;
+        if (!tickers.includes(r.ticker)) continue;
         newVols[r.ticker] = annualizedVol(r.closes);
         newCloses[r.ticker] = r.closes;
       }
@@ -1274,7 +1287,7 @@ export default function App() {
               ))}
             </div>
           )}
-          <PriceDate tickers={tickers} quotes={loadedQuotes} />
+          <PriceDate tickers={pricedTickers} quotes={loadedQuotes} />
           <div style={S.tabs} role="tablist" aria-label="Portfolio views">
             {[
               { id: 'holdings', label: 'Current Holdings' },
@@ -1320,7 +1333,6 @@ export default function App() {
               currentHoldings={currentHoldings}
               handlePaste={handlePaste}
               noPrice={noPrice}
-              notListed={notListed}
               prices={displayPrices}
               pricesLoading={pricesLoading}
               targetWeights={targetWeights}

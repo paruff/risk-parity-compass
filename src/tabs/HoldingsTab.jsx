@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import {
   ACCOUNT_TYPES,
   CASH,
@@ -39,7 +40,6 @@ export default function HoldingsTab({
   currentHoldings,
   handlePaste,
   noPrice,
-  notListed,
   prices,
   pricesLoading,
   targetWeights,
@@ -47,6 +47,7 @@ export default function HoldingsTab({
   totalValue,
   updateHolding,
 }) {
+  const [edited, setEdited] = useState(() => new Set()); // 'account|ticker' typed this visit
   const values = valueByTicker(currentHoldings, prices);
   const valueByAcct = Object.fromEntries(
     ACCOUNT_TYPES.map(acct => [acct, holdingsValue(currentHoldings[acct], prices)])
@@ -63,6 +64,51 @@ export default function HoldingsTab({
   const drift = positionDrift(values, totalCash, targetWeights);
   const driftByTicker = Object.fromEntries(drift.map(d => [d.ticker, d]));
   const tracked = Object.values(values).reduce((a, b) => a + b, 0) + totalCash;
+
+  // Shares held outside the ticker list; a row being edited stays put even while it is empty.
+  const others = acct =>
+    Object.keys(currentHoldings[acct] ?? {}).filter(
+      t =>
+        t !== CASH &&
+        !tickers.includes(t) &&
+        (currentHoldings[acct][t] > 0 || edited.has(`${acct}|${t}`))
+    );
+  const shareBox = (acct, ticker) => {
+    const shares = currentHoldings[acct]?.[ticker] ?? 0;
+    return (
+      <div key={ticker}>
+        <label style={S.label} htmlFor={`holding-${acct}-${ticker}`}>
+          {ticker} shares
+        </label>
+        <input
+          id={`holding-${acct}-${ticker}`}
+          type="number"
+          min={0}
+          step={0.0001}
+          className="sd-input"
+          style={S.input}
+          value={currentHoldings[acct]?.[ticker] ?? ''}
+          placeholder="0"
+          onChange={e => {
+            setEdited(s => new Set(s).add(`${acct}|${ticker}`));
+            updateHolding(acct, ticker, e.target.value);
+          }}
+        />
+        {shares > 0 && prices[ticker] && (
+          <div style={{ fontSize: 13, color: C.onSurfaceMuted, marginTop: 3 }}>
+            ≈ {fmt.usd(shares * prices[ticker])}
+            {(accounts[acct] ?? 0) > 0 &&
+              ` · ${fmt.pct(checkByAcct[acct].positions.find(p => p.ticker === ticker)?.weight ?? 0)} of balance`}
+          </div>
+        )}
+        {shares > 0 && !prices[ticker] && !pricesLoading && (
+          <div style={{ fontSize: 13, color: C.warning, marginTop: 3 }}>
+            No price, counted as $0
+          </div>
+        )}
+      </div>
+    );
+  };
 
   return (
     <ErrorBoundary>
@@ -89,33 +135,18 @@ export default function HoldingsTab({
             <div style={{ fontSize: 13, color: C.onSurfaceMuted, marginBottom: 12 }}>
               Balance: {fmt.usd(accounts[acct] ?? 0)}
             </div>
-            <div className="sd-holdings-grid">
-              {tickers.map(ticker => (
-                <div key={ticker}>
-                  <label style={S.label} htmlFor={`holding-${acct}-${ticker}`}>
-                    {ticker} shares
-                  </label>
-                  <input
-                    id={`holding-${acct}-${ticker}`}
-                    type="number"
-                    min={0}
-                    step={0.0001}
-                    className="sd-input"
-                    style={S.input}
-                    value={currentHoldings[acct]?.[ticker] ?? ''}
-                    placeholder="0"
-                    onChange={e => updateHolding(acct, ticker, e.target.value)}
-                  />
-                  {prices[ticker] && (currentHoldings[acct]?.[ticker] ?? 0) > 0 && (
-                    <div style={{ fontSize: 13, color: C.onSurfaceMuted, marginTop: 3 }}>
-                      ≈ {fmt.usd(currentHoldings[acct][ticker] * prices[ticker])}
-                      {(accounts[acct] ?? 0) > 0 &&
-                        ` · ${fmt.pct(checkByAcct[acct].positions.find(p => p.ticker === ticker)?.weight ?? 0)} of balance`}
-                    </div>
-                  )}
+            <div className="sd-holdings-grid">{tickers.map(ticker => shareBox(acct, ticker))}</div>
+            {others(acct).length > 0 && (
+              <div data-testid={`also-held-${acct}`} style={{ marginTop: 14 }}>
+                <div style={{ ...S.label, marginBottom: 2 }}>Also held here</div>
+                <div style={{ fontSize: 13, color: C.onSurfaceMuted, marginBottom: 8 }}>
+                  Not in your target list. Add it to keep it.
                 </div>
-              ))}
-            </div>
+                <div className="sd-holdings-grid">
+                  {others(acct).map(ticker => shareBox(acct, ticker))}
+                </div>
+              </div>
+            )}
             <div style={{ marginTop: 12, maxWidth: 220 }}>
               <label style={S.label} htmlFor={`cash-${acct}`}>
                 Cash ($)
@@ -146,7 +177,7 @@ export default function HoldingsTab({
             <div style={{ color: C.onSurfaceMuted, fontSize: 13 }}>Loading prices…</div>
           </div>
         )}
-        {!pricesLoading && (tracked > 0 || noPrice.length > 0 || notListed.length > 0) && (
+        {!pricesLoading && (tracked > 0 || noPrice.length > 0) && (
           <div style={S.card} data-testid="holdings-value">
             <div style={S.cardTitle}>Holdings value</div>
             <div style={S.grid2}>
@@ -195,11 +226,6 @@ export default function HoldingsTab({
               <div style={{ marginTop: 4, color: C.onSurfaceMuted, fontSize: 13 }}>
                 No price for {noPrice.join(', ')}, so {noPrice.length > 1 ? 'they are' : 'it is'}{' '}
                 not included.
-              </div>
-            )}
-            {notListed.length > 0 && (
-              <div style={{ marginTop: 4, color: C.onSurfaceMuted, fontSize: 13 }}>
-                Not included: {notListed.join(', ')}. These are not in your ticker list.
               </div>
             )}
             {(hasTargets ? drift : [])

@@ -282,18 +282,20 @@ function valueByTicker(currentHoldings = {}, prices = {}) {
   return values;
 }
 
-// Held tickers a total leaves out: listed ones with no price, and ones outside the ticker list.
-function unpricedHoldings(currentHoldings = {}, tickers = [], prices = {}) {
+// Tickers with shares in any account, each once. Cash is not a ticker.
+function heldTickers(currentHoldings = {}) {
   const held = new Set();
   for (const account of Object.values(currentHoldings)) {
     for (const [ticker, shares] of Object.entries(account)) {
       if (ticker !== CASH && shares > 0) held.add(ticker);
     }
   }
-  return {
-    noPrice: [...held].filter(t => tickers.includes(t) && !prices[t]),
-    notListed: [...held].filter(t => !tickers.includes(t)),
-  };
+  return [...held];
+}
+
+// Held tickers with no price, which a total counts as $0.
+function unpricedHoldings(currentHoldings = {}, prices = {}) {
+  return heldTickers(currentHoldings).filter(t => !prices[t]);
 }
 
 // The oldest collection date among the listed tickers' quotes ({ [ticker]: { price, asOf } }).
@@ -816,6 +818,7 @@ export {
   CASH,
   holdingsValue,
   valueByTicker,
+  heldTickers,
   unpricedHoldings,
   oldestQuote,
   validateAccount,
