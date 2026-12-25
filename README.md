@@ -97,31 +97,27 @@ Pre-commit runs Lefthook + lint-staged on staged files. CI runs every gate plus 
 | Document | Purpose |
 |---|---|
 | [`DESIGN.md`](DESIGN.md) | Design tokens, component rules and UI do's/don'ts (designmd.app / Google design.md format) |
-| [`docs/intent.md`](docs/intent.md) · [`docs/spec.md`](docs/spec.md) · [`docs/plan.md`](docs/plan.md) | Why, contracts, and milestones mapped to GitHub issues |
+| [`docs/vision.md`](docs/vision.md) | Why the product exists, who it is for, and the outcomes it aims for |
+| [`docs/prd.md`](docs/prd.md) | What it must do, built and planned |
+| [`docs/roadmap.md`](docs/roadmap.md) | What comes next, and why in that order |
+| [`docs/spec.md`](docs/spec.md) | Architecture and calculation contracts |
+| [`docs/changes/`](docs/changes) | Intent, spec and plan for each larger change |
 | [`REVIEW.md`](REVIEW.md) | How to review a change here |
 | [`AGENTS.md`](AGENTS.md) | Repository context and conventions for AI agents |
 | [`docs/superpowers/specs/2026-10-25-retirement-production-roadmap-design.md`](docs/superpowers/specs/2026-10-25-retirement-production-roadmap-design.md) | Long-form roadmap spec (history) |
-| [`docs/superpowers/plans/`](docs/superpowers/plans) | Implementation plans, one per milestone |
+| [`docs/superpowers/plans/`](docs/superpowers/plans) | Implementation plans from before 2026-12-25 |
 | [`docs/superpowers/reviews/`](docs/superpowers/reviews) | Code review records |
 | [`Known Limitations.md`](Known%20Limitations.md) | Known constraints and open risks |
 
 ## Roadmap
 
-Source of truth: [`docs/plan.md`](docs/plan.md), which maps each milestone to its GitHub issue and PR.
-
-| Milestone | Scope | State |
-|---|---|---|
-| M1–M3.5 | Withdrawal engine, tax and account mechanics, guardrails, correctness remediation | shipped |
-| M4 | Portfolio templates, diversification view, comparison | shipped |
-| M5 | Storage v2, print/PDF, accessibility preferences | shipped |
-| M6 | Learning journey: competency rubric, engine-graded modules, spaced refresher | shipped |
-| M7 (#37) | Expert review remediation: guardrail cap (#29), honest historical metrics (#30), template fidelity (#31), long-run history (#32), bootstrap Monte Carlo (#33), equal-risk-contribution weights (#34), tax-aware drawdown (#35), code hygiene (#36) | shipped |
+Next is a portfolio defined by its shares, then clearer rebalancing, then tax-loss and tax-gain harvesting. See [`docs/roadmap.md`](docs/roadmap.md) for the order and reasons, and [GitHub milestones](https://github.com/paruff/risk-parity-compass/milestones) for progress.
 
 Headline historical metrics now rest on proxy history for most portfolios; read [`Known Limitations.md`](Known%20Limitations.md) for what the proxies cannot represent.
 
 ## History
 
-Began in 2025 as a Streamlit tool called *Shannon's Demon*, was rewritten as a React + Vite SPA in 2026, and renamed **Risk Parity Compass** when it grew a retirement drawdown engine. "Shannon's Demon" now names only the rebalancing effect the app uses. See [`docs/intent.md`](docs/intent.md) for provenance.
+Began in 2025 as a Streamlit tool called *Shannon's Demon*, was rewritten as a React + Vite SPA in 2026, and renamed **Risk Parity Compass** when it grew a retirement drawdown engine. "Shannon's Demon" now names only the rebalancing effect the app uses. See [`docs/vision.md`](docs/vision.md) for provenance.
 
 ## License
 
