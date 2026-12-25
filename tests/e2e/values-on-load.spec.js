@@ -1,0 +1,136 @@
+import { test, expect } from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
+import { mockPrices } from './helpers/mockPrices.js';
+
+// Hand-computed: 100 SPY @ $600 = $60,000, 200 TLT @ $95 = $19,000, cash $1,000: $80,000.
+const CLOSES = Array.from({ length: 300 }, (_, i) => 100 + Math.sin(i * 0.1) * 5);
+const PRICES = { SPY: { price: 600 }, TLT: { price: 95 }, VNQ: { price: 90 }, XYZ: null };
+const TAXABLE = { SPY: 100, TLT: 200, CASH: 1000 };
+
+async function open(page, { held = {}, tickers = ['SPY', 'TLT'], prices = {}, saved } = {}) {
+  await mockPrices(page, CLOSES, undefined, { ...PRICES, ...prices });
+  await page.addInitScript(
+    ([state, quotes]) => {
+      localStorage.setItem('rpcompass_state', JSON.stringify(state));
+      if (quotes) localStorage.setItem('rpcompass_pricecache', JSON.stringify(quotes));
+    },
+    [{ tickers, currentHoldings: { Taxable: { ...TAXABLE, ...held } } }, saved]
+  );
+  await page.goto('/risk-parity-compass/');
+}
+
+const card = page => page.getByTestId('holdings-value');
+const savedQuote = (ticker, price) => ({
+  [`${ticker}|1y`]: {
+    ticker,
+    closes: CLOSES.map(c => (c * price) / CLOSES[CLOSES.length - 1]),
+    latestPrice: price,
+    asOf: '2026-10-01',
+    at: Date.UTC(2026, 9, 1),
+  },
+});
+
+test.describe('Values on load', () => {
+  test('shows value, weight and total before Run Analysis', async ({ page }) => {
+    await open(page);
+    await expect(card(page)).toContainText('$60,000 · 75.0%');
+    await expect(card(page)).toContainText('$19,000 · 23.8%');
+    await expect(card(page)).toContainText('Total tracked (incl. cash): $80,000');
+    await expect(page.getByText('≈ $60,000')).toBeVisible();
+  });
+
+  test('follows the share count as it is typed', async ({ page }) => {
+    await open(page);
+    await page.fill('#holding-Taxable-SPY', '110');
+    await expect(card(page)).toContainText('$66,000');
+    await expect(card(page)).toContainText('Total tracked (incl. cash): $86,000');
+  });
+
+  test('says when a listed holding has no price', async ({ page }) => {
+    await open(page, { held: { XYZ: 50 }, tickers: ['SPY', 'TLT', 'XYZ'] });
+    await expect(card(page)).toContainText('No price for XYZ, so it is not included.');
+    await expect(card(page)).toContainText('Total tracked (incl. cash): $80,000');
+  });
+
+  test('says when a holding is outside the ticker list', async ({ page }) => {
+    await open(page, { held: { VNQ: 40 } });
+    await expect(card(page)).toContainText('Not included: VNQ. These are not in your ticker list.');
+    await expect(card(page)).toContainText('Total tracked (incl. cash): $80,000');
+  });
+
+  test('shows the note even when nothing held has a value', async ({ page }) => {
+    await open(page, { held: { SPY: 0, TLT: 0, CASH: 0, XYZ: 50 }, tickers: ['SPY', 'XYZ'] });
+    await expect(card(page)).toContainText('No price for XYZ, so it is not included.');
+  });
+
+  test('does not suggest trades or targets before Run Analysis', async ({ page }) => {
+    await open(page);
+    await expect(card(page)).toContainText('$80,000');
+    await page.getByRole('button', { name: /Advanced/ }).click();
+    await expect(page.getByLabel(/threshold/i).first()).toBeVisible();
+    await expect(page.getByText(/trades if run now|No trades needed/)).toHaveCount(0);
+    await expect(page.getByRole('tab', { name: /^Trades/ })).toHaveText('Trades');
+    await expect(page.getByText(/\d% target/)).toHaveCount(0);
+  });
+
+  test('says prices are loading instead of showing $0', async ({ page }) => {
+    let release;
+    const held = new Promise(resolve => (release = resolve));
+    await open(page, { tickers: ['TLT'], held: { SPY: 0 } });
+    await page.route('**/prices/TLT.json', async route => {
+      await held;
+      await route.fallback();
+    });
+    await page.reload();
+    await expect(card(page)).toContainText('Loading prices…');
+    await expect(card(page)).not.toContainText('$');
+    release();
+    await expect(card(page)).toContainText('$19,000');
+  });
+
+  test('uses the last saved price when a price file is missing', async ({ page }) => {
+    await open(page, {
+      held: { XYZ: 50 },
+      tickers: ['SPY', 'TLT', 'XYZ'],
+      saved: savedQuote('XYZ', 20),
+    });
+    // 50 x $20 = $1,000 on top of $80,000
+    await expect(card(page)).toContainText('Total tracked (incl. cash): $81,000');
+    await expect(card(page)).not.toContainText('No price for');
+  });
+
+  test('stops counting a ticker removed after an analysis', async ({ page }) => {
+    await open(page);
+    await page.click('button:has-text("Run Analysis")');
+    await expect(page.locator('text=Risk Parity Weights')).toBeVisible({ timeout: 15000 });
+    await page.click('button:has-text("Current Holdings")');
+    await page
+      .getByLabel(/tickers/i)
+      .first()
+      .fill('SPY');
+    await page
+      .getByLabel(/tickers/i)
+      .first()
+      .press('Enter');
+    await expect(card(page)).toContainText('Not included: TLT.');
+    await expect(card(page)).toContainText('Total tracked (incl. cash): $61,000');
+  });
+
+  test('a typed override changes the value at once', async ({ page }) => {
+    await open(page, { prices: { SPY: null }, saved: savedQuote('SPY', 600) });
+    await page.click('button:has-text("Run Analysis")');
+    await expect(page.locator('text=Risk Parity Weights')).toBeVisible({ timeout: 15000 });
+    await page.click('button:has-text("Current Holdings")');
+    await expect(card(page)).toContainText('$80,000');
+    await page.getByLabel('Override price for SPY').fill('610');
+    await expect(card(page)).toContainText('$61,000');
+    await expect(card(page)).toContainText('Total tracked (incl. cash): $81,000');
+  });
+
+  test('has no accessibility violations with values showing', async ({ page }) => {
+    await open(page, { held: { XYZ: 50, VNQ: 40 }, tickers: ['SPY', 'TLT', 'XYZ'] });
+    await expect(card(page)).toContainText('No price for XYZ');
+    const results = await new AxeBuilder({ page }).analyze();
+    expect(results.violations).toEqual([]);
+  });
+});

@@ -1,7 +1,9 @@
 // Serves the bundled price snapshot shape for every ticker, so specs never depend on the
 // real files in public/prices/. `closes` become the daily series; the monthly series reuses
 // them with `timestamps` (seconds) when given, else with one month per point ending now.
-export async function mockPrices(page, closes, timestamps) {
+// `perTicker` changes single tickers: { price, asOf } scales the closes so the last one is
+// `price`; null answers 404, as for a ticker with no price file.
+export async function mockPrices(page, closes, timestamps, perTicker = {}) {
   const stamps =
     timestamps ??
     Array.from({ length: closes.length }, (_, i) =>
@@ -10,12 +12,17 @@ export async function mockPrices(page, closes, timestamps) {
   const dates = stamps.map(ts => new Date(ts * 1000).toISOString().slice(0, 7));
   await page.route('**/risk-parity-compass/prices/*.json', route => {
     const ticker = route.request().url().split('/').pop().replace('.json', '');
+    const own = perTicker[ticker];
+    if (own === null) return route.fulfill({ status: 404 });
+    const scale = own?.price ? own.price / closes[closes.length - 1] : 1;
+    const scaled = closes.map(c => c * scale);
+    if (own?.price) scaled[scaled.length - 1] = own.price; // exact, free of rounding error
     return route.fulfill({
       json: {
         ticker,
-        asOf: '2026-10-28',
-        daily: closes,
-        monthly: { dates, closes },
+        asOf: own?.asOf ?? '2026-10-28',
+        daily: scaled,
+        monthly: { dates, closes: scaled },
       },
     });
   });

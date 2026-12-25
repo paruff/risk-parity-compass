@@ -27,7 +27,6 @@ import {
   cashAfterTrades,
   valueByTicker,
   unpricedHoldings,
-  oldestQuote,
   correlationMatrix,
   riskContribution,
   simulatePerformance,
@@ -119,6 +118,9 @@ export default function App() {
   const isMobile = useMediaQuery('(max-width: 1023px)');
   const lookbackRef = useRef(null);
   const [tickerStatus, setTickerStatus] = useState({}); // { SPY: 'ok'|'error'|'pending' }
+  // { SPY: { price, asOf } } from the ticker check. Kept apart from `prices`: with prices but no
+  // targets, the trade preview would suggest selling everything.
+  const [loadedQuotes, setLoadedQuotes] = useState({});
   const [scenarioName, setScenarioName] = useState('');
   const [scenarios, setScenarios] = useState(loadScenarios);
 
@@ -218,13 +220,18 @@ export default function App() {
 
   // ── Debounced ticker validation
   useEffect(() => {
+    const keepQuote = (t, quote) => {
+      if (!quote) return;
+      setLoadedQuotes(q => ({ ...q, [t]: { price: quote.latestPrice, asOf: quote.asOf } }));
+    };
     const timer = setTimeout(async () => {
       const checks = tickers.map(async t => {
         setTickerStatus(s => ({ ...s, [t]: 'pending' }));
         try {
-          await fetchQuote(t, lookback);
+          keepQuote(t, await fetchQuote(t, lookback));
           setTickerStatus(s => ({ ...s, [t]: 'ok' }));
         } catch {
+          keepQuote(t, getCachedQuote(t, lookback)); // last good quote, as Run Analysis uses
           setTickerStatus(s => ({ ...s, [t]: 'error' }));
         }
       });
@@ -248,6 +255,15 @@ export default function App() {
 
   // ── Compute current weights from holdings
   const currentValueByTicker = valueByTicker(currentHoldings, prices);
+
+  // Prices for showing values only, for listed tickers: typed override, analysis, then loaded.
+  const displayPrices = {};
+  for (const t of tickers) {
+    const price = priceOverrides[t] > 0 ? priceOverrides[t] : prices[t] || loadedQuotes[t]?.price;
+    if (price) displayPrices[t] = price;
+  }
+  const { noPrice, notListed } = unpricedHoldings(currentHoldings, tickers, displayPrices);
+  const pricesLoading = noPrice.some(t => tickerStatus[t] !== 'error');
   // Cash left per account after the trades, only for accounts where cash was entered.
   const cashLeft = Object.fromEntries(
     Object.entries(cashAfterTrades(currentHoldings, trades)).filter(
@@ -255,7 +271,6 @@ export default function App() {
     )
   );
   const totalCash = Object.values(cashAfterTrades(currentHoldings, [])).reduce((a, b) => a + b, 0);
-  const currentTotalFromPrices = Object.values(currentValueByTicker).reduce((a, b) => a + b, 0);
 
   // ── Run analysis
   const runAnalysis = useCallback(async () => {
@@ -1307,10 +1322,11 @@ export default function App() {
               S={S}
               accounts={accounts}
               currentHoldings={currentHoldings}
-              currentTotalFromPrices={currentTotalFromPrices}
-              currentValueByTicker={currentValueByTicker}
               handlePaste={handlePaste}
-              prices={prices}
+              noPrice={noPrice}
+              notListed={notListed}
+              prices={displayPrices}
+              pricesLoading={pricesLoading}
               targetWeights={targetWeights}
               tickers={tickers}
               totalValue={totalValue}
