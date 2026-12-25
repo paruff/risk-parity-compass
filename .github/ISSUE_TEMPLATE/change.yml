@@ -1,0 +1,38 @@
+name: Idea or change
+description: Something you want the app to do or do better
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What is hard or missing today? Please leave out real balances and account details; this page is public.
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Desired outcome
+      description: What would be true once this is done?
+    validations:
+      required: true
+  - type: dropdown
+    id: serves
+    attributes:
+      label: Which outcome does it serve?
+      description: The full list is in docs/vision.md.
+      options:
+        - Not sure
+        - O1 Retirement metrics from my own inputs
+        - O2 Realistic monthly withdrawals
+        - O3 Required distributions and withdrawal order
+        - O4 Load and compare Risk Parity Radio portfolios
+        - O5 My data stays in my browser
+        - O6 Usable by an older, non-technical person
+        - O7 Every headline number is independently tested
+        - O8 Shares and cash give me current values
+        - O9 See my drift and what to trade at a glance
+        - O10 A newcomer can finish without help
+        - O11 See tax-loss and tax-gain harvesting options
+    validations:
+      required: true
