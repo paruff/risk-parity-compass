@@ -1,6 +1,6 @@
 # Spec: account balances come from my shares
 
-**Status:** Draft
+**Status:** Accepted
 **Intent:** [intent.md](intent.md)
 
 ## Requirements
@@ -108,7 +108,7 @@ End-to-end tests cover 1, 5, 8, 11 and 14, a reload, importing an old plan file,
 
 ## Concerns
 
-- **Order of work.** Until [#70](https://github.com/paruff/risk-parity-compass/issues/70) ships, shares have no value until Run Analysis is clicked, and the jump warning cannot work before then. The app already fetches every price on load to check tickers, then discards it, so #70 is small. **Recommendation: build #70 first.**
+- **Order of work.** Until [#70](https://github.com/paruff/risk-parity-compass/issues/70) ships, shares have no value until Run Analysis is clicked, and the jump warning cannot work before then. The app already fetches every price on load to check tickers, then discards it, so #70 is small. **Decided: build #70 first.**
 - **Numbers will change for existing users** whose typed balance and shares disagree. That is the point, but the first load after the update should say so once: "Account values now come from your shares."
 - **$0 for a missing price understates the portfolio,** and so also understates retirement results. The notice must appear beside retirement results too, not only on Holdings.
 - **Prices can be days old.** The price date stays visible beside derived values.
@@ -117,4 +117,4 @@ End-to-end tests cover 1, 5, 8, 11 and 14, a reload, importing an old plan file,
 
 ## Answers to the intent's open questions
 
-All four were answered by the owner in the intent. Calls made here that they have not yet seen: the example balances rule, "Also held here", the 20% threshold, and building #70 first.
+All four were answered by the owner in the intent. On 2026-12-25 the owner also accepted the example balances rule, "Also held here", the 20% threshold, and building #70 first.
