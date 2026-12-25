@@ -12,7 +12,7 @@ A change that builds, adds or alters a requirement gets a folder in `docs/change
 4. I see what to trade, in which account.
 5. I see what the portfolio can support in retirement.
 
-Step 2 is only partly true today: account balances are still typed by hand. FR-19 and FR-20 fix that.
+Step 2 is only partly true today: the app values your shares, but targets, trades and retirement still use account balances typed by hand. FR-19 fixes that.
 
 ## Built
 
@@ -36,13 +36,13 @@ Step 2 is only partly true today: account balances are still typed by hand. FR-1
 | FR-16 | Bracket-filling draw order with optional Roth conversion, federal-only heuristic | O3 | [M7](https://github.com/paruff/risk-parity-compass/milestone/8) |
 | FR-17 | GOVZ, AVUV, KBWP supported; per-account cash balance reconciled to the account balance and shown after trades | O8 | [#65](https://github.com/paruff/risk-parity-compass/issues/65) |
 | FR-18 | Share entries validated: position value and weight shown; warning when invested + cash is >5% off the account balance, or a position is >10 points off target | O8 | [#64](https://github.com/paruff/risk-parity-compass/issues/64) |
+| FR-20 | Current values show on load and as shares are typed, without Run Analysis, with the oldest date the prices were collected; anything left out of the total is named | O8 | [M8](https://github.com/paruff/risk-parity-compass/milestone/9) |
 
 ## Planned
 
 | ID | Requirement | Outcome | Milestone | Issue |
 |---|---|---|---|---|
 | FR-19 | Account balance is derived from shares × price + cash; nobody types a balance they can derive | O8 | [M8](https://github.com/paruff/risk-parity-compass/milestone/9) | [#69](https://github.com/paruff/risk-parity-compass/issues/69) |
-| FR-20 | Current values show on load, with the price date, without Run Analysis | O8 | [M8](https://github.com/paruff/risk-parity-compass/milestone/9) | [#70](https://github.com/paruff/risk-parity-compass/issues/70) |
 | FR-21 | Chart of current allocation against target, with a text equivalent | O9 | [M9](https://github.com/paruff/risk-parity-compass/milestone/10) | [#71](https://github.com/paruff/risk-parity-compass/issues/71) |
 | FR-22 | Each account shown before and after the suggested trades | O9 | [M9](https://github.com/paruff/risk-parity-compass/milestone/10) | [#72](https://github.com/paruff/risk-parity-compass/issues/72) |
 | FR-23 | Portfolio value over time (scope to be settled in its intent) | O9 | [M9](https://github.com/paruff/risk-parity-compass/milestone/10) | [#73](https://github.com/paruff/risk-parity-compass/issues/73) |

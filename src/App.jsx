@@ -1,6 +1,7 @@
 import ErrorBoundary from './components/ErrorBoundary';
 import { proxyReturns, rollingLongRun } from './utils/longRun';
 import Tooltip from './components/Tooltip';
+import PriceDate from './components/PriceDate';
 
 function useMediaQuery(query) {
   const [matches, setMatches] = useState(() => window.matchMedia(query).matches);
@@ -25,6 +26,8 @@ import {
   taxLocationWaterfall,
   generateTrades,
   cashAfterTrades,
+  valueByTicker,
+  unpricedHoldings,
   correlationMatrix,
   riskContribution,
   simulatePerformance,
@@ -116,6 +119,9 @@ export default function App() {
   const isMobile = useMediaQuery('(max-width: 1023px)');
   const lookbackRef = useRef(null);
   const [tickerStatus, setTickerStatus] = useState({}); // { SPY: 'ok'|'error'|'pending' }
+  // { SPY: { price, asOf } } from the ticker check. Kept apart from `prices`: with prices but no
+  // targets, the trade preview would suggest selling everything.
+  const [loadedQuotes, setLoadedQuotes] = useState({});
   const [scenarioName, setScenarioName] = useState('');
   const [scenarios, setScenarios] = useState(loadScenarios);
 
@@ -215,13 +221,18 @@ export default function App() {
 
   // ── Debounced ticker validation
   useEffect(() => {
+    const keepQuote = (t, quote) => {
+      if (!quote) return;
+      setLoadedQuotes(q => ({ ...q, [t]: { price: quote.latestPrice, asOf: quote.asOf } }));
+    };
     const timer = setTimeout(async () => {
       const checks = tickers.map(async t => {
         setTickerStatus(s => ({ ...s, [t]: 'pending' }));
         try {
-          await fetchQuote(t, lookback);
+          keepQuote(t, await fetchQuote(t, lookback));
           setTickerStatus(s => ({ ...s, [t]: 'ok' }));
         } catch {
+          keepQuote(t, getCachedQuote(t, lookback)); // last good quote, as Run Analysis uses
           setTickerStatus(s => ({ ...s, [t]: 'error' }));
         }
       });
@@ -244,15 +255,16 @@ export default function App() {
   );
 
   // ── Compute current weights from holdings
-  const currentValueByTicker = {};
-  for (const holdings of Object.values(currentHoldings)) {
-    for (const [ticker, shares] of Object.entries(holdings)) {
-      if (shares > 0 && prices[ticker]) {
-        currentValueByTicker[ticker] =
-          (currentValueByTicker[ticker] ?? 0) + shares * prices[ticker];
-      }
-    }
+  const currentValueByTicker = valueByTicker(currentHoldings, prices);
+
+  // Prices for showing values only, for listed tickers: typed override, analysis, then loaded.
+  const displayPrices = {};
+  for (const t of tickers) {
+    const price = priceOverrides[t] > 0 ? priceOverrides[t] : prices[t] || loadedQuotes[t]?.price;
+    if (price) displayPrices[t] = price;
   }
+  const { noPrice, notListed } = unpricedHoldings(currentHoldings, tickers, displayPrices);
+  const pricesLoading = noPrice.some(t => tickerStatus[t] !== 'error');
   // Cash left per account after the trades, only for accounts where cash was entered.
   const cashLeft = Object.fromEntries(
     Object.entries(cashAfterTrades(currentHoldings, trades)).filter(
@@ -260,7 +272,6 @@ export default function App() {
     )
   );
   const totalCash = Object.values(cashAfterTrades(currentHoldings, [])).reduce((a, b) => a + b, 0);
-  const currentTotalFromPrices = Object.values(currentValueByTicker).reduce((a, b) => a + b, 0);
 
   // ── Run analysis
   const runAnalysis = useCallback(async () => {
@@ -1085,9 +1096,11 @@ export default function App() {
               ✓ Analysis complete
               {lastFetch && (
                 <div style={{ color: C.onSurfaceMuted, marginTop: 2 }}>
-                  Last prices: {new Date(lastFetch).toLocaleTimeString()} (
-                  {Math.max(0, Math.round((Date.now() - new Date(lastFetch).getTime()) / 60000))}{' '}
-                  min ago)
+                  Analysis run at{' '}
+                  {new Date(lastFetch).toLocaleTimeString([], {
+                    hour: 'numeric',
+                    minute: '2-digit',
+                  })}
                 </div>
               )}
             </div>
@@ -1261,14 +1274,7 @@ export default function App() {
               ))}
             </div>
           )}
-          {lastFetch && (
-            <div
-              style={{ fontSize: 12, color: C.onSurfaceMuted, marginBottom: 8 }}
-              data-testid="data-timestamp"
-            >
-              Price data as of {new Date(lastFetch).toLocaleString()}
-            </div>
-          )}
+          <PriceDate tickers={tickers} quotes={loadedQuotes} />
           <div style={S.tabs} role="tablist" aria-label="Portfolio views">
             {[
               { id: 'holdings', label: 'Current Holdings' },
@@ -1312,10 +1318,11 @@ export default function App() {
               S={S}
               accounts={accounts}
               currentHoldings={currentHoldings}
-              currentTotalFromPrices={currentTotalFromPrices}
-              currentValueByTicker={currentValueByTicker}
               handlePaste={handlePaste}
-              prices={prices}
+              noPrice={noPrice}
+              notListed={notListed}
+              prices={displayPrices}
+              pricesLoading={pricesLoading}
               targetWeights={targetWeights}
               tickers={tickers}
               totalValue={totalValue}

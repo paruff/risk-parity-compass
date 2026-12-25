@@ -5,6 +5,7 @@ import {
   holdingsValue,
   positionDrift,
   validateAccount,
+  valueByTicker,
 } from '../utils/finance';
 import { C } from '../tokens';
 import ErrorBoundary from '../components/ErrorBoundary';
@@ -36,15 +37,17 @@ export default function HoldingsTab({
   S,
   accounts,
   currentHoldings,
-  currentTotalFromPrices,
-  currentValueByTicker,
   handlePaste,
+  noPrice,
+  notListed,
   prices,
+  pricesLoading,
   targetWeights,
   tickers,
   totalValue,
   updateHolding,
 }) {
+  const values = valueByTicker(currentHoldings, prices);
   const valueByAcct = Object.fromEntries(
     ACCOUNT_TYPES.map(acct => [acct, holdingsValue(currentHoldings[acct], prices)])
   );
@@ -57,9 +60,9 @@ export default function HoldingsTab({
   const totalCash = ACCOUNT_TYPES.reduce((sum, acct) => sum + valueByAcct[acct].cash, 0);
   // No targets exist until an analysis has run; without them show weights only, never a 0% target.
   const hasTargets = Object.keys(targetWeights ?? {}).length > 0;
-  const drift = positionDrift(currentValueByTicker, totalCash, targetWeights);
+  const drift = positionDrift(values, totalCash, targetWeights);
   const driftByTicker = Object.fromEntries(drift.map(d => [d.ticker, d]));
-  const tracked = currentTotalFromPrices + totalCash;
+  const tracked = Object.values(values).reduce((a, b) => a + b, 0) + totalCash;
 
   return (
     <ErrorBoundary>
@@ -137,11 +140,17 @@ export default function HoldingsTab({
           </div>
         ))}
 
-        {tracked > 0 && (
-          <div style={S.card}>
-            <div style={S.cardTitle}>Holdings Value (from last analysis prices)</div>
+        {pricesLoading && (
+          <div style={S.card} data-testid="holdings-value">
+            <div style={S.cardTitle}>Holdings value</div>
+            <div style={{ color: C.onSurfaceMuted, fontSize: 13 }}>Loading prices…</div>
+          </div>
+        )}
+        {!pricesLoading && (tracked > 0 || noPrice.length > 0 || notListed.length > 0) && (
+          <div style={S.card} data-testid="holdings-value">
+            <div style={S.cardTitle}>Holdings value</div>
             <div style={S.grid2}>
-              {Object.entries(currentValueByTicker).map(([t, v]) => (
+              {Object.entries(values).map(([t, v]) => (
                 <div
                   key={t}
                   style={{
@@ -182,6 +191,17 @@ export default function HoldingsTab({
               <strong style={{ color: C.onSurface }}>{fmt.usd(tracked)}</strong> vs account total:{' '}
               <strong style={{ color: C.onSurface }}>{fmt.usd(totalValue)}</strong>
             </div>
+            {noPrice.length > 0 && (
+              <div style={{ marginTop: 4, color: C.onSurfaceMuted, fontSize: 13 }}>
+                No price for {noPrice.join(', ')}, so {noPrice.length > 1 ? 'they are' : 'it is'}{' '}
+                not included.
+              </div>
+            )}
+            {notListed.length > 0 && (
+              <div style={{ marginTop: 4, color: C.onSurfaceMuted, fontSize: 13 }}>
+                Not included: {notListed.join(', ')}. These are not in your ticker list.
+              </div>
+            )}
             {(hasTargets ? drift : [])
               .filter(d => d.warn)
               .map(d => (
