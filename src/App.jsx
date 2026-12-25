@@ -73,6 +73,19 @@ const DEFAULT_TICKERS = ['SPY', 'TLT', 'GLD', 'VNQ', 'EEM'];
 
 const amounts = balances =>
   Object.fromEntries(Object.entries(balances).map(([a, b]) => [a, b.balance]));
+// Shares and cash above 0 only, so an emptied box is the same as one never filled.
+const entered = holdings =>
+  Object.entries(holdings).flatMap(([a, held]) =>
+    Object.entries(held ?? {})
+      .filter(([, n]) => n > 0)
+      .map(([t, n]) => [a, t, n])
+      .sort()
+  );
+// A saved plan needs the one-time notice about balances only if it already holds shares or cash.
+const noticePrefs = plan => ({
+  sharesNoticeSeen: entered(plan?.currentHoldings ?? {}).length === 0,
+  ...plan?.prefs,
+});
 const sum = byAccount => Object.values(byAccount).reduce((a, b) => a + b, 0);
 
 // Typed prices above 0, for tickers whose own quote is stale.
@@ -162,10 +175,8 @@ export default function App() {
   // ── Load persisted state
   useEffect(() => {
     const saved = loadState();
-    if (!saved) {
-      setPrefs(p => ({ ...p, sharesNoticeSeen: true })); // nothing to explain to a new visitor
-      return;
-    }
+    setPrefs(p => ({ ...p, ...noticePrefs(saved) }));
+    if (!saved) return;
     if (saved.tickers) {
       setTickers(saved.tickers);
       setTickerInput(saved.tickers.join(', '));
@@ -175,7 +186,6 @@ export default function App() {
     if (saved.accounts) setAccounts(saved.accounts);
     if (saved.currentHoldings) setCurrentHoldings(saved.currentHoldings);
     if (saved.retirement) setRetirement(saved.retirement);
-    if (saved.prefs) setPrefs(p => ({ ...p, ...saved.prefs }));
     if (saved.lastBackupAt) setLastBackupAt(saved.lastBackupAt);
     if (saved.learning) setLearning(saved.learning);
     if (saved.selectedTemplateId) setSelectedTemplateId(saved.selectedTemplateId);
@@ -229,7 +239,7 @@ export default function App() {
         lookback,
         threshold,
         typedInUse,
-        currentHoldings,
+        held: entered(currentHoldings),
         overrides,
       }),
     [tickers, lookback, threshold, typedInUse, currentHoldings]
@@ -416,6 +426,9 @@ export default function App() {
     setRetirementResults(null);
 
     try {
+      if (!(totalValue > 0)) {
+        throw new Error('Your accounts are worth $0, so there is nothing to project.');
+      }
       // Fetch monthly history for all tickers
       const monthlyData = await Promise.allSettled(tickers.map(t => fetchMonthlyHistory(t)));
       const histories = {};
@@ -662,7 +675,7 @@ export default function App() {
     if (state.accounts) setAccounts(state.accounts);
     if (state.currentHoldings) setCurrentHoldings(state.currentHoldings);
     if (state.retirement) setRetirement(r => ({ ...r, ...state.retirement }));
-    if (state.prefs) setPrefs(p => ({ ...p, ...state.prefs }));
+    setPrefs(p => ({ ...p, ...noticePrefs(state) }));
     if (state.learning) setLearning(state.learning);
     if (state.selectedTemplateId !== undefined) setSelectedTemplateId(state.selectedTemplateId);
     if (state.extraTemplateIds) setExtraTemplateIds(state.extraTemplateIds);
@@ -1392,6 +1405,7 @@ export default function App() {
               failedTicker={failedTicker}
               perfData={perfData}
               prices={prices}
+              pricesLoading={pricesLoading}
               retryCountdown={retryCountdown}
               riskContrib={riskContrib}
               runAnalysis={runAnalysis}

@@ -332,14 +332,17 @@ export default function RetirementTab({
             </div>
 
             {/* Results */}
-            {yearly && (
+            {yearly && pricesLoading && (
+              <div style={{ color: C.onSurfaceMuted }}>Loading prices…</div>
+            )}
+            {yearly && !pricesLoading && (
               <div>
                 {resultsOutdated && (
                   <div style={S.warning} role="status">
                     Inputs changed since this projection. Click Calculate to update it.
                   </div>
                 )}
-                {!pricesLoading && <ExcludesNote tickers={noPrice} />}
+                <ExcludesNote tickers={noPrice} />
                 <div
                   role="status"
                   data-testid="history-windows"

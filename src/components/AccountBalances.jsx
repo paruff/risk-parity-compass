@@ -1,4 +1,4 @@
-import { ACCOUNT_TYPES, fmt } from '../utils/finance';
+import { ACCOUNT_TYPES, fmt, isExample } from '../utils/finance';
 import { C } from '../tokens';
 
 const LABELS = { typed: 'Typed balance', example: 'Example balance', empty: 'Nothing entered' };
@@ -28,6 +28,8 @@ export function BalanceLine({ value, pricesLoading }) {
 
 // Sidebar: each account's value, with a box to type a balance only where there are no shares or cash.
 export default function AccountBalances({ S, accounts, balances, pricesLoading, updateAccount }) {
+  // Example figures that no longer count are not shown in the boxes either.
+  const setAside = isExample(accounts) && ACCOUNT_TYPES.some(a => balances[a].source === 'shares');
   return (
     <div style={S.section}>
       <div style={S.sectionTitle}>Accounts</div>
@@ -53,7 +55,7 @@ export default function AccountBalances({ S, accounts, balances, pricesLoading, 
                 min={0}
                 className="sd-input"
                 style={S.input}
-                value={value.source === 'empty' ? '' : accounts[acct]}
+                value={setAside ? '' : (accounts[acct] ?? '')}
                 onChange={e => updateAccount(acct, e.target.value)}
               />
             )}
