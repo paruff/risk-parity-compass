@@ -756,11 +756,13 @@ export function withdrawalSequence(accounts, monthlySpend, options = {}) {
 
 // One year of withdrawals per account. withdrawalSequence works in any period as long as every
 // amount uses the same one; a year keeps a small account from being drawn past its balance.
-// Returns withdrawalSequence's result in dollars per year.
+// The RMD follows the age reached in currentYear. Returns withdrawalSequence's result in dollars
+// per year.
 export function yearlyWithdrawals(accounts, yearlySpend, options = {}) {
-  const { birthYear, strategy, rothConversionAnnual = 0 } = options;
+  const { birthYear = 1960, currentYear, strategy, rothConversionAnnual = 0 } = options;
   const traditional = 'Traditional IRA / 401k';
-  const { rmd } = requiredMinimumDistribution(73, accounts[traditional] ?? 0, { birthYear });
+  const age = currentYear - birthYear;
+  const { rmd } = requiredMinimumDistribution(age, accounts[traditional] ?? 0, { birthYear });
   return withdrawalSequence(accounts, yearlySpend, {
     strategy,
     rmdByAccount: { [traditional]: rmd },
