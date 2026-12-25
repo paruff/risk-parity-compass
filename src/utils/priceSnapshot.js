@@ -4,7 +4,7 @@
 
 export const DAILY_POINTS = 504; // about two years of trading days
 
-const TICKER = /^[A-Z0-9][A-Z0-9.-]{0,14}$/;
+export const TICKER = /^[A-Z0-9][A-Z0-9.-]{0,14}$/;
 
 /** Turns Yahoo chart responses (daily 2y and monthly max) into the stored snapshot shape. */
 export function buildSnapshot(ticker, dailyChart, monthlyChart, asOf) {

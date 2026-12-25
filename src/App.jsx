@@ -43,6 +43,7 @@ import {
   spendPlan,
 } from './utils/withdrawal';
 import { buildPortfolioPath } from './utils/portfolioPath';
+import { parseHoldings } from './utils/pasteHoldings';
 import { getTemplate } from './utils/portfolios';
 import PortfoliosTab from './PortfoliosTab';
 import LearnTab from './LearnTab';
@@ -72,6 +73,10 @@ const DEFAULT_ACCOUNTS = {
   'Traditional IRA / 401k': 30000,
   'Roth IRA': 20000,
 };
+
+// Typed prices above 0, for tickers whose own quote is stale.
+const activeOverrides = (typed, stale) =>
+  Object.fromEntries(Object.entries(typed).filter(([t, price]) => price > 0 && stale[t]));
 
 // ─── FORMATTING HELPERS ───────────────────────────────────────────────────────
 
@@ -115,7 +120,9 @@ export default function App() {
   const [selectedTemplateId, setSelectedTemplateId] = useState(null);
   const [extraTemplateIds, setExtraTemplateIds] = useState([]);
   const [comparisonMode, setComparisonMode] = useState(true);
-  const [autoRun, setAutoRun] = useState(false);
+  // A ref, not state: a run with loaded prices can finish before a state change would apply, and
+  // the effect that starts it would then start it again, without end.
+  const autoRun = useRef(false);
   const postRunTab = useRef(null);
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -212,11 +219,14 @@ export default function App() {
   const totalValue = Object.values(accounts).reduce((a, b) => a + (b || 0), 0);
   const canRun = tickers.length > 0 && totalValue > 0;
   // Only inputs that feed Run Analysis; retirement inputs are applied by Calculate.
-  const analysisSignature = useMemo(
-    () => JSON.stringify({ tickers, lookback, threshold, accounts, currentHoldings }),
+  const signatureWith = useCallback(
+    overrides =>
+      JSON.stringify({ tickers, lookback, threshold, accounts, currentHoldings, overrides }),
     [tickers, lookback, threshold, accounts, currentHoldings]
   );
-  const isStale = analysisState === 'done' && lastRunSignature !== analysisSignature;
+  // A typed price counts only while its box is on screen, which is while the quote is stale.
+  const overrides = activeOverrides(priceOverrides, staleQuotes);
+  const isStale = analysisState === 'done' && lastRunSignature !== signatureWith(overrides);
 
   // Listed tickers, then anything else still held (a template may have dropped it from the list).
   const pricedKey = [...new Set([...tickers, ...heldTickers(currentHoldings)])].join(',');
@@ -266,7 +276,7 @@ export default function App() {
   const displayPrices = {};
   const pricedTickers = pricedKey.split(',').filter(Boolean);
   for (const t of pricedTickers) {
-    const price = priceOverrides[t] > 0 ? priceOverrides[t] : prices[t] || loadedQuotes[t]?.price;
+    const price = overrides[t] ?? (prices[t] || loadedQuotes[t]?.price);
     if (price) displayPrices[t] = price;
   }
   const noPrice = unpricedHoldings(currentHoldings, displayPrices);
@@ -300,7 +310,6 @@ export default function App() {
           stale[t] = cached.at;
         }
       });
-      setStaleQuotes(stale);
       const bad = tickers.filter((_, i) => settled[i].status === 'rejected');
       if (bad.length > 0) {
         setFailedTicker(bad[0]);
@@ -308,11 +317,11 @@ export default function App() {
       }
       const results = settled.filter(s => s.status === 'fulfilled').map(s => s.value);
 
+      const usedOverrides = activeOverrides(priceOverrides, stale);
       const newPrices = {};
       const newVols = {};
       for (const r of results) {
-        newPrices[r.ticker] =
-          priceOverrides[r.ticker] > 0 ? priceOverrides[r.ticker] : r.latestPrice;
+        newPrices[r.ticker] = usedOverrides[r.ticker] ?? r.latestPrice;
         if (!tickers.includes(r.ticker)) continue;
         newVols[r.ticker] = annualizedVol(r.closes);
       }
@@ -333,6 +342,8 @@ export default function App() {
       const rc = riskContribution(weights, newVols, corr);
       const perf = simulatePerformance(newCloses, weights, threshold);
 
+      setStaleQuotes(stale);
+      setPriceOverrides(usedOverrides);
       setPrices(newPrices);
       setVols(newVols);
       setTargetWeights(weights);
@@ -344,13 +355,14 @@ export default function App() {
       setPerfData(perf);
       setAnalysisState('done');
       setLastFetch(new Date().toISOString());
-      setLastRunSignature(analysisSignature);
+      setLastRunSignature(signatureWith(usedOverrides));
       setTab(postRunTab.current ?? 'analysis');
       postRunTab.current = null;
     } catch (e) {
       postRunTab.current = null;
       setErrorMsg(e.message ?? String(e));
       setAnalysisState('error');
+      setTab('analysis'); // the only tab that shows the message and suggested tickers
     }
   }, [
     tickers,
@@ -359,7 +371,7 @@ export default function App() {
     currentHoldings,
     totalValue,
     threshold,
-    analysisSignature,
+    signatureWith,
     priceOverrides,
   ]);
 
@@ -524,13 +536,13 @@ export default function App() {
     setTickers(next);
     setTickerInput(next.join(', '));
     postRunTab.current = 'portfolios';
-    setAutoRun(true);
+    autoRun.current = true;
   };
   useEffect(() => {
-    if (!autoRun || !canRun) return;
-    setAutoRun(false);
+    if (!autoRun.current || !canRun) return;
+    autoRun.current = false;
     runAnalysis();
-  }, [autoRun, canRun, runAnalysis]);
+  }, [canRun, runAnalysis]);
 
   // ── UI helpers
   const updateAccount = (name, val) => {
@@ -552,22 +564,11 @@ export default function App() {
     setTickers(parsed);
   };
 
+  // Applies what can be read and returns { rows, skipped } so the tab can say what happened.
   const handlePaste = e => {
-    const rows = e.clipboardData
-      .getData('text')
-      .trim()
-      .split('\n')
-      .map(r => r.split(/[,\t]/));
-    rows.forEach(([acct, ticker, shares]) => {
-      if (
-        acct &&
-        ticker &&
-        ACCOUNT_TYPES.includes(acct.trim()) &&
-        (ticker.trim().toUpperCase() === CASH || tickers.includes(ticker.trim().toUpperCase()))
-      ) {
-        updateHolding(acct.trim(), ticker.trim().toUpperCase(), parseFloat(shares) || 0);
-      }
-    });
+    const pasted = parseHoldings(e.clipboardData.getData('text'));
+    pasted.rows.forEach(r => updateHolding(r.account, r.ticker, r.shares));
+    return pasted;
   };
 
   const exportTradesCSV = () => {
@@ -733,7 +734,6 @@ export default function App() {
       color: C.onSurface,
       padding: '11px 12px',
       fontSize: 15,
-      outline: 'none',
       boxSizing: 'border-box',
     },
     section: { marginBottom: 22 },
@@ -1305,7 +1305,7 @@ export default function App() {
                 id: 'learn',
                 label: `Learn${dueModules(learning).length > 0 ? ' (refresher due)' : ''}`,
               },
-            ].map(t => (
+            ].map((t, index, all) => (
               <button
                 key={t.id}
                 id={`tab-${t.id}`}
@@ -1318,10 +1318,8 @@ export default function App() {
                 onClick={() => setTab(t.id)}
                 onKeyDown={e => {
                   if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
-                  const ids = ['holdings', 'analysis', 'trades', 'retirement', 'portfolios'];
-                  const index = ids.indexOf(t.id);
-                  const nextId =
-                    ids[(index + (e.key === 'ArrowRight' ? 1 : -1) + ids.length) % ids.length];
+                  const step = e.key === 'ArrowRight' ? 1 : -1;
+                  const nextId = all[(index + step + all.length) % all.length].id;
                   setTab(nextId);
                   document.getElementById(`tab-${nextId}`)?.focus();
                 }}
