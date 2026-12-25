@@ -1,5 +1,5 @@
 import ErrorBoundary from './components/ErrorBoundary';
-import { proxyReturns, rollingLongRun } from './utils/longRun';
+import { proxyReturns, rollingForPlan } from './utils/longRun';
 import Tooltip from './components/Tooltip';
 import PriceDate from './components/PriceDate';
 
@@ -29,6 +29,7 @@ import {
   valueByTicker,
   heldTickers,
   unpricedHoldings,
+  alignCloses,
   correlationMatrix,
   riskContribution,
   simulatePerformance,
@@ -36,11 +37,12 @@ import {
 } from './utils/finance';
 import {
   drawdownPath,
-  rollingWithdrawalRates,
   monteCarloWithWithdrawals,
   requiredMinimumDistribution,
+  spendPlan,
 } from './utils/withdrawal';
 import { buildPortfolioPath } from './utils/portfolioPath';
+import { parseHoldings } from './utils/pasteHoldings';
 import { getTemplate } from './utils/portfolios';
 import PortfoliosTab from './PortfoliosTab';
 import LearnTab from './LearnTab';
@@ -70,6 +72,10 @@ const DEFAULT_ACCOUNTS = {
   'Traditional IRA / 401k': 30000,
   'Roth IRA': 20000,
 };
+
+// Typed prices above 0, for tickers whose own quote is stale.
+const activeOverrides = (typed, stale) =>
+  Object.fromEntries(Object.entries(typed).filter(([t, price]) => price > 0 && stale[t]));
 
 // ─── FORMATTING HELPERS ───────────────────────────────────────────────────────
 
@@ -113,8 +119,6 @@ export default function App() {
   const [selectedTemplateId, setSelectedTemplateId] = useState(null);
   const [extraTemplateIds, setExtraTemplateIds] = useState([]);
   const [comparisonMode, setComparisonMode] = useState(true);
-  const [autoRun, setAutoRun] = useState(false);
-  const postRunTab = useRef(null);
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const isMobile = useMediaQuery('(max-width: 1023px)');
@@ -138,7 +142,6 @@ export default function App() {
     monthlySpend: 4000,
     inflationRate: 0.03,
     horizonYears: 30,
-    legacyTarget: 0,
     socialSecurityMonthly: 0,
     pensionMonthly: 0,
     cashBufferMonths: 12,
@@ -151,13 +154,10 @@ export default function App() {
     socialSecurityStartAge: 67,
     pensionStartAge: 65,
   });
-  // Draw-order options shared by every withdrawal-sequencing call in the Retirement tab.
-  const seqExtra = () => ({
-    strategy: retirement.sequenceStrategy,
-    rothConversionMonthly: (retirement.rothConversionAnnual ?? 0) / 12,
-  });
   const [retirementResults, setRetirementResults] = useState(null);
   const [retirementCalculating, setRetirementCalculating] = useState(false);
+  // Kept with each projection, to tell when what is on screen no longer matches it.
+  const retirementInputs = JSON.stringify({ retirement, accounts });
 
   // ── Load persisted state
   useEffect(() => {
@@ -214,11 +214,14 @@ export default function App() {
   const totalValue = Object.values(accounts).reduce((a, b) => a + (b || 0), 0);
   const canRun = tickers.length > 0 && totalValue > 0;
   // Only inputs that feed Run Analysis; retirement inputs are applied by Calculate.
-  const analysisSignature = useMemo(
-    () => JSON.stringify({ tickers, lookback, threshold, accounts, currentHoldings }),
+  const signatureWith = useCallback(
+    (overrides, list = tickers) =>
+      JSON.stringify({ tickers: list, lookback, threshold, accounts, currentHoldings, overrides }),
     [tickers, lookback, threshold, accounts, currentHoldings]
   );
-  const isStale = analysisState === 'done' && lastRunSignature !== analysisSignature;
+  // A typed price counts only while its box is on screen, which is while the quote is stale.
+  const overrides = activeOverrides(priceOverrides, staleQuotes);
+  const isStale = analysisState === 'done' && lastRunSignature !== signatureWith(overrides);
 
   // Listed tickers, then anything else still held (a template may have dropped it from the list).
   const pricedKey = [...new Set([...tickers, ...heldTickers(currentHoldings)])].join(',');
@@ -268,7 +271,7 @@ export default function App() {
   const displayPrices = {};
   const pricedTickers = pricedKey.split(',').filter(Boolean);
   for (const t of pricedTickers) {
-    const price = priceOverrides[t] > 0 ? priceOverrides[t] : prices[t] || loadedQuotes[t]?.price;
+    const price = overrides[t] ?? (prices[t] || loadedQuotes[t]?.price);
     if (price) displayPrices[t] = price;
   }
   const noPrice = unpricedHoldings(currentHoldings, displayPrices);
@@ -282,87 +285,92 @@ export default function App() {
   const totalCash = Object.values(cashAfterTrades(currentHoldings, [])).reduce((a, b) => a + b, 0);
 
   // ── Run analysis
-  const runAnalysis = useCallback(async () => {
-    setAnalysisState('loading');
-    setErrorMsg('');
-    try {
-      // Other held tickers are priced so they can be valued and sold, but get no target, and a
-      // missing price for one does not stop the analysis.
-      const others = heldTickers(currentHoldings).filter(t => !tickers.includes(t));
-      const wanted = [...tickers, ...others];
-      const settled = await Promise.allSettled(wanted.map(t => fetchQuote(t, lookback)));
-      const stale = {};
-      settled.forEach((r, i) => {
-        const t = wanted[i];
-        if (r.status === 'fulfilled') return cacheQuote(r.value, lookback);
-        const cached = getCachedQuote(t, lookback);
-        if (cached) {
-          settled[i] = { status: 'fulfilled', value: cached };
-          stale[t] = cached.at;
+  // `list` and `showTab` let a template run on its own tickers without waiting for a render.
+  const runAnalysis = useCallback(
+    async ({ list = tickers, showTab = 'analysis' } = {}) => {
+      setAnalysisState('loading');
+      setErrorMsg('');
+      setFailedTicker('');
+      try {
+        // Other held tickers are priced so they can be valued and sold, but get no target, and a
+        // missing price for one does not stop the analysis.
+        const others = heldTickers(currentHoldings).filter(t => !list.includes(t));
+        const wanted = [...list, ...others];
+        const settled = await Promise.allSettled(wanted.map(t => fetchQuote(t, lookback)));
+        const stale = {};
+        settled.forEach((r, i) => {
+          const t = wanted[i];
+          if (r.status === 'fulfilled') return cacheQuote(r.value, lookback);
+          const cached = getCachedQuote(t, lookback);
+          if (cached) {
+            settled[i] = { status: 'fulfilled', value: cached };
+            stale[t] = cached.at;
+          }
+        });
+        const bad = list.filter((_, i) => settled[i].status === 'rejected');
+        if (bad.length > 0) {
+          setFailedTicker(bad[0]);
+          throw new Error(`Could not fetch data for ${bad.join(', ')}`);
         }
-      });
-      setStaleQuotes(stale);
-      const bad = tickers.filter((_, i) => settled[i].status === 'rejected');
-      if (bad.length > 0) {
-        setFailedTicker(bad[0]);
-        throw new Error(`Could not fetch data for ${bad.join(', ')}`);
+        const results = settled.filter(s => s.status === 'fulfilled').map(s => s.value);
+
+        const usedOverrides = activeOverrides(priceOverrides, stale);
+        const newPrices = {};
+        const newVols = {};
+        for (const r of results) {
+          newPrices[r.ticker] = usedOverrides[r.ticker] ?? r.latestPrice;
+          if (!list.includes(r.ticker)) continue;
+          newVols[r.ticker] = annualizedVol(r.closes);
+        }
+
+        const newCloses = alignCloses(results.filter(r => list.includes(r.ticker)));
+        const corr = correlationMatrix(newCloses);
+        const weights = ercWeights(newVols, corr);
+        const allocation = taxLocationWaterfall(weights, newPrices, accounts, totalValue);
+        const newTrades = generateTrades(
+          currentHoldings,
+          allocation,
+          newPrices,
+          totalValue,
+          threshold
+        );
+
+        // Phase 3: correlation, risk contribution, performance simulation
+        const rc = riskContribution(weights, newVols, corr);
+        const perf = simulatePerformance(newCloses, weights, threshold);
+
+        setStaleQuotes(stale);
+        setPriceOverrides(usedOverrides);
+        setPrices(newPrices);
+        setVols(newVols);
+        setTargetWeights(weights);
+        setTargetAllocation(allocation);
+        setTrades(newTrades);
+        setRetirementResults(null); // projected from the previous targets
+        setCorrMatrix(corr);
+        setRiskContrib(rc);
+        setPerfData(perf);
+        setAnalysisState('done');
+        setLastFetch(new Date().toISOString());
+        setLastRunSignature(signatureWith(usedOverrides, list));
+        setTab(showTab);
+      } catch (e) {
+        setErrorMsg(e.message ?? String(e));
+        setAnalysisState('error');
+        setTab('analysis'); // the only tab that shows the message and suggested tickers
       }
-      const results = settled.filter(s => s.status === 'fulfilled').map(s => s.value);
-
-      const newPrices = {};
-      const newVols = {};
-      const newCloses = {};
-      for (const r of results) {
-        newPrices[r.ticker] =
-          priceOverrides[r.ticker] > 0 ? priceOverrides[r.ticker] : r.latestPrice;
-        if (!tickers.includes(r.ticker)) continue;
-        newVols[r.ticker] = annualizedVol(r.closes);
-        newCloses[r.ticker] = r.closes;
-      }
-
-      const corr = correlationMatrix(newCloses);
-      const weights = ercWeights(newVols, corr);
-      const allocation = taxLocationWaterfall(weights, newPrices, accounts, totalValue);
-      const newTrades = generateTrades(
-        currentHoldings,
-        allocation,
-        newPrices,
-        totalValue,
-        threshold
-      );
-
-      // Phase 3: correlation, risk contribution, performance simulation
-      const rc = riskContribution(weights, newVols, corr);
-      const perf = simulatePerformance(newCloses, weights, threshold);
-
-      setPrices(newPrices);
-      setVols(newVols);
-      setTargetWeights(weights);
-      setTargetAllocation(allocation);
-      setTrades(newTrades);
-      setCorrMatrix(corr);
-      setRiskContrib(rc);
-      setPerfData(perf);
-      setAnalysisState('done');
-      setLastFetch(new Date().toISOString());
-      setLastRunSignature(analysisSignature);
-      setTab(postRunTab.current ?? 'analysis');
-      postRunTab.current = null;
-    } catch (e) {
-      postRunTab.current = null;
-      setErrorMsg(e.message ?? String(e));
-      setAnalysisState('error');
-    }
-  }, [
-    tickers,
-    lookback,
-    accounts,
-    currentHoldings,
-    totalValue,
-    threshold,
-    analysisSignature,
-    priceOverrides,
-  ]);
+    },
+    [
+      tickers,
+      lookback,
+      accounts,
+      currentHoldings,
+      totalValue,
+      threshold,
+      signatureWith,
+      priceOverrides,
+    ]
+  );
 
   // ── Calculate Retirement
   const calculateRetirement = useCallback(async () => {
@@ -391,33 +399,19 @@ export default function App() {
       const portfolioValues = buildPortfolioPath(aligned, targetWeights, totalValue);
 
       // Apply income floor (SS/pension)
-      const { netSpend } = await import('./utils/withdrawal');
-      const { netMonthlySpend, bridgeYears } = netSpend(
-        retirement.monthlySpend,
-        retirement.socialSecurityMonthly,
-        retirement.pensionMonthly,
-        retirement.socialSecurityStartAge ?? 67,
-        retirement.pensionStartAge ?? 65,
-        new Date().getFullYear() - (retirement.birthYear ?? 1960)
+      const { netMonthlySpend, bridgeYears, laterIncome, currentAge } = spendPlan(
+        retirement,
+        new Date().getFullYear()
       );
 
       // Rolling SWR/PWR
       // Prefer the 1928-2025 index-proxy history when every holding has one.
-      const rolling =
-        rollingLongRun(targetWeights, totalValue, {
-          horizonYears: retirement.horizonYears,
-          inflationRate: retirement.inflationRate,
-          annualSpend: netMonthlySpend * 12,
-        }) ??
-        rollingWithdrawalRates(portfolioValues, {
-          horizonYears: retirement.horizonYears,
-          periodsPerYear: 12,
-          inflationRate: retirement.inflationRate,
-          monthlySpend: netMonthlySpend,
-        });
-
-      // Current age for guardrails
-      const currentAge = new Date().getFullYear() - (retirement.birthYear ?? 1960);
+      const rolling = rollingForPlan(targetWeights, portfolioValues, totalValue, {
+        horizonYears: retirement.horizonYears,
+        inflationRate: retirement.inflationRate,
+        netMonthlySpend,
+        laterIncome,
+      });
 
       // RMD for each traditional account (exclude Roth IRA)
       const RMD_ACCOUNT_TYPES = ['Traditional IRA / 401k'];
@@ -451,6 +445,7 @@ export default function App() {
           simulations: 200,
           steps: retirement.horizonYears * 12,
           monthlySpend: netMonthlySpend,
+          laterIncome,
           inflationRate: retirement.inflationRate,
           driftMode: retirement.driftMode,
           bootstrap,
@@ -481,10 +476,12 @@ export default function App() {
         guardrail: retirement.guardrail,
         startingValue: totalValue,
         age: currentAge,
+        laterIncome,
       });
 
       setRetirementResults({
         ...rolling,
+        inputs: retirementInputs,
         effectiveYears,
         limitedBy,
         bridgeYears,
@@ -508,23 +505,27 @@ export default function App() {
     } finally {
       setRetirementCalculating(false);
     }
-  }, [analysisState, tickers, targetWeights, vols, corrMatrix, accounts, totalValue, retirement]);
+  }, [
+    analysisState,
+    tickers,
+    targetWeights,
+    vols,
+    corrMatrix,
+    accounts,
+    totalValue,
+    retirement,
+    retirementInputs,
+  ]);
 
-  // ── Load a portfolio template: replace tickers, then re-run analysis once they apply
+  // ── Load a portfolio template: replace tickers and re-run the analysis on them
   const loadTemplate = id => {
     const template = getTemplate(id);
     if (!template) return;
     const next = Object.keys(template.allocations);
     setTickers(next);
     setTickerInput(next.join(', '));
-    postRunTab.current = 'portfolios';
-    setAutoRun(true);
+    if (totalValue > 0) runAnalysis({ list: next, showTab: 'portfolios' });
   };
-  useEffect(() => {
-    if (!autoRun || !canRun) return;
-    setAutoRun(false);
-    runAnalysis();
-  }, [autoRun, canRun, runAnalysis]);
 
   // ── UI helpers
   const updateAccount = (name, val) => {
@@ -546,22 +547,11 @@ export default function App() {
     setTickers(parsed);
   };
 
+  // Applies what can be read and returns { rows, skipped } so the tab can say what happened.
   const handlePaste = e => {
-    const rows = e.clipboardData
-      .getData('text')
-      .trim()
-      .split('\n')
-      .map(r => r.split(/[,\t]/));
-    rows.forEach(([acct, ticker, shares]) => {
-      if (
-        acct &&
-        ticker &&
-        ACCOUNT_TYPES.includes(acct.trim()) &&
-        (ticker.trim().toUpperCase() === CASH || tickers.includes(ticker.trim().toUpperCase()))
-      ) {
-        updateHolding(acct.trim(), ticker.trim().toUpperCase(), parseFloat(shares) || 0);
-      }
-    });
+    const pasted = parseHoldings(e.clipboardData.getData('text'));
+    pasted.rows.forEach(r => updateHolding(r.account, r.ticker, r.shares));
+    return pasted;
   };
 
   const exportTradesCSV = () => {
@@ -604,6 +594,7 @@ export default function App() {
     extraTemplateIds,
     comparisonMode,
     prefs,
+    learning,
   });
 
   const downloadPlan = () => {
@@ -628,9 +619,12 @@ export default function App() {
     if (state.threshold) setThreshold(state.threshold);
     if (state.accounts) setAccounts(state.accounts);
     if (state.currentHoldings) setCurrentHoldings(state.currentHoldings);
-    if (state.retirement) setRetirement(state.retirement);
+    if (state.retirement) setRetirement(r => ({ ...r, ...state.retirement }));
     if (state.prefs) setPrefs(p => ({ ...p, ...state.prefs }));
     if (state.learning) setLearning(state.learning);
+    if (state.selectedTemplateId !== undefined) setSelectedTemplateId(state.selectedTemplateId);
+    if (state.extraTemplateIds) setExtraTemplateIds(state.extraTemplateIds);
+    if (state.comparisonMode !== undefined) setComparisonMode(state.comparisonMode);
     if (imported.length) persistScenarios(imported);
   };
 
@@ -727,7 +721,6 @@ export default function App() {
       color: C.onSurface,
       padding: '11px 12px',
       fontSize: 15,
-      outline: 'none',
       boxSizing: 'border-box',
     },
     section: { marginBottom: 22 },
@@ -1094,7 +1087,7 @@ export default function App() {
               ...S.btn,
               ...(analysisState === 'loading' || !canRun ? S.btnDisabled : {}),
             }}
-            onClick={runAnalysis}
+            onClick={() => runAnalysis()}
             disabled={analysisState === 'loading' || !canRun}
           >
             {analysisState === 'loading' ? '⏳ Fetching data…' : '▶ Run Analysis'}
@@ -1255,7 +1248,7 @@ export default function App() {
               <button
                 type="button"
                 style={{ ...S.btn, width: 'auto', padding: '10px 16px' }}
-                onClick={runAnalysis}
+                onClick={() => runAnalysis()}
               >
                 Recalculate
               </button>
@@ -1299,7 +1292,7 @@ export default function App() {
                 id: 'learn',
                 label: `Learn${dueModules(learning).length > 0 ? ' (refresher due)' : ''}`,
               },
-            ].map(t => (
+            ].map((t, index, all) => (
               <button
                 key={t.id}
                 id={`tab-${t.id}`}
@@ -1312,10 +1305,8 @@ export default function App() {
                 onClick={() => setTab(t.id)}
                 onKeyDown={e => {
                   if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
-                  const ids = ['holdings', 'analysis', 'trades', 'retirement', 'portfolios'];
-                  const index = ids.indexOf(t.id);
-                  const nextId =
-                    ids[(index + (e.key === 'ArrowRight' ? 1 : -1) + ids.length) % ids.length];
+                  const step = e.key === 'ArrowRight' ? 1 : -1;
+                  const nextId = all[(index + step + all.length) % all.length].id;
                   setTab(nextId);
                   document.getElementById(`tab-${nextId}`)?.focus();
                 }}
@@ -1393,7 +1384,7 @@ export default function App() {
               retirement={retirement}
               retirementCalculating={retirementCalculating}
               retirementResults={retirementResults}
-              seqExtra={seqExtra}
+              resultsOutdated={retirementResults?.inputs !== retirementInputs}
               setRetirement={setRetirement}
             />
           )}
@@ -1435,7 +1426,7 @@ export default function App() {
                   ...S.btn,
                   ...(analysisState === 'loading' || !canRun ? S.btnDisabled : {}),
                 }}
-                onClick={runAnalysis}
+                onClick={() => runAnalysis()}
                 disabled={analysisState === 'loading' || !canRun}
               >
                 {analysisState === 'loading' ? '⏳ Fetching data…' : '▶ Run Analysis'}

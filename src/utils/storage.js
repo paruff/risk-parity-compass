@@ -1,4 +1,6 @@
 // Versioned persistence, plan export/import, backup reminder.
+import { LOOKBACK_OPTIONS } from './finance';
+
 const PREFIX = 'rpcompass_';
 export const STORAGE_KEY = `${PREFIX}state`;
 const SCENARIOS_KEY = `${PREFIX}scenarios`;
@@ -67,6 +69,34 @@ export function exportPlan(state, scenarios = []) {
   );
 }
 
+const isObject = v => typeof v === 'object' && v !== null && !Array.isArray(v);
+const isText = v => typeof v === 'string';
+const amounts = v => isObject(v) && Object.values(v).every(Number.isFinite);
+const RETIREMENT_TEXT = ['guardrail', 'driftMode', 'sequenceStrategy'];
+
+// What each saved field must look like. A field may be missing: older plans have fewer.
+const PLAN_FIELDS = {
+  tickers: v => Array.isArray(v) && v.every(isText),
+  lookback: v => LOOKBACK_OPTIONS.includes(v),
+  threshold: v => Number.isFinite(v) && v > 0 && v <= 1,
+  accounts: amounts,
+  currentHoldings: v => isObject(v) && Object.values(v).every(amounts),
+  retirement: v =>
+    isObject(v) &&
+    Object.entries(v).every(([key, x]) =>
+      RETIREMENT_TEXT.includes(key)
+        ? isText(x)
+        : Number.isFinite(x) || (key === 'expectedReturn' && x === null)
+    ),
+  prefs: v => isObject(v) && (v.fontScale === undefined || Number.isFinite(v.fontScale)),
+  learning: v => isObject(v) && (v.modules == null || isObject(v.modules)),
+  selectedTemplateId: v => v === null || isText(v),
+  extraTemplateIds: v => Array.isArray(v) && v.every(isText),
+  comparisonMode: v => typeof v === 'boolean',
+};
+const invalidField = saved =>
+  Object.keys(PLAN_FIELDS).find(k => saved[k] !== undefined && !PLAN_FIELDS[k](saved[k]));
+
 export function importPlan(json) {
   let doc;
   try {
@@ -81,27 +111,16 @@ export function importPlan(json) {
     throw new Error(`Plan was saved by a newer version (schema ${doc.schemaVersion}).`);
   }
   const s = doc.state;
-  if (!s || typeof s !== 'object' || Array.isArray(s)) throw new Error('Plan has no state.');
-  if (
-    s.tickers !== undefined &&
-    !(Array.isArray(s.tickers) && s.tickers.every(t => typeof t === 'string'))
-  ) {
-    throw new Error('Plan tickers are invalid.');
-  }
-  if (s.accounts !== undefined && (typeof s.accounts !== 'object' || s.accounts === null)) {
-    throw new Error('Plan accounts are invalid.');
-  }
-  if (
-    s.learning !== undefined &&
-    (typeof s.learning !== 'object' ||
-      s.learning === null ||
-      Array.isArray(s.learning) ||
-      (s.learning.modules != null && typeof s.learning.modules !== 'object'))
-  ) {
-    throw new Error('Plan learning progress is invalid.');
-  }
+  if (!isObject(s)) throw new Error('Plan has no state.');
+  const bad = invalidField(s);
+  if (bad) throw new Error(`Plan ${bad} is not valid.`);
   const scenarios = doc.scenarios ?? [];
-  if (!Array.isArray(scenarios)) throw new Error('Plan scenarios are invalid.');
+  if (
+    !Array.isArray(scenarios) ||
+    scenarios.some(x => !isObject(x) || !x.tickers || invalidField(x))
+  ) {
+    throw new Error('Plan scenarios are not valid.');
+  }
   return { state: { ...s, schemaVersion: SCHEMA_VERSION }, scenarios };
 }
 

@@ -81,10 +81,10 @@ describe('export / import', () => {
   });
 
   it('round-trips state and scenarios', () => {
-    const json = exportPlan({ tickers: ['SPY'] }, [{ name: 'a' }]);
+    const json = exportPlan({ tickers: ['SPY'] }, [{ name: 'a', tickers: ['TLT'] }]);
     expect(importPlan(json)).toEqual({
       state: { schemaVersion: 2, tickers: ['SPY'] },
-      scenarios: [{ name: 'a' }],
+      scenarios: [{ name: 'a', tickers: ['TLT'] }],
     });
   });
 
@@ -143,5 +143,52 @@ describe('learning progress in plan files', () => {
 
   it('accepts plans saved before M6 (no learning key)', () => {
     expect(importPlan(wrap({ tickers: ['SPY'] })).state.learning).toBeUndefined();
+  });
+});
+
+describe('damaged plan files', () => {
+  const plan = (state, scenarios) =>
+    JSON.stringify({ app: 'risk-parity-compass', schemaVersion: 2, state, scenarios });
+  const good = {
+    tickers: ['SPY'],
+    lookback: '1y',
+    threshold: 0.05,
+    accounts: { Taxable: 50000 },
+    currentHoldings: { Taxable: { SPY: 100 }, 'Roth IRA': {} },
+    retirement: { monthlySpend: 4000, guardrail: 'none', expectedReturn: null },
+    prefs: { fontScale: 1.15, highContrast: true },
+    selectedTemplateId: null,
+    extraTemplateIds: ['golden-ratio'],
+    comparisonMode: false,
+  };
+  it('accepts a complete plan unchanged', () => {
+    expect(importPlan(plan(good, [{ name: 'a', ...good }])).state).toMatchObject(good);
+  });
+  it.each([
+    ['accounts', { Taxable: '50000' }],
+    ['accounts', { Taxable: null }],
+    ['accounts', []],
+    ['currentHoldings', { Taxable: null }],
+    ['currentHoldings', { Taxable: { SPY: '100' } }],
+    ['currentHoldings', 'none'],
+    ['retirement', { monthlySpend: '4000' }],
+    ['retirement', { guardrail: 5 }],
+    ['threshold', '0.05'],
+    ['threshold', 7],
+    ['lookback', '10y'],
+    ['prefs', { fontScale: 'big' }],
+    ['extraTemplateIds', 'golden-ratio'],
+    ['selectedTemplateId', 7],
+    ['comparisonMode', 'yes'],
+  ])('rejects %s of %j, naming the field', (key, value) => {
+    expect(() => importPlan(plan({ ...good, [key]: value }))).toThrow(`Plan ${key}`);
+  });
+  it.each([
+    [[null]],
+    [[{ name: 'no tickers' }]],
+    [[{ tickers: ['SPY'], accounts: { Taxable: '1' } }]],
+    [[{ tickers: ['SPY'], currentHoldings: { Taxable: null } }]],
+  ])('rejects scenarios %j', scenarios => {
+    expect(() => importPlan(plan(good, scenarios))).toThrow('Plan scenarios');
   });
 });

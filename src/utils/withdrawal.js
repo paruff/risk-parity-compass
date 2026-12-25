@@ -45,10 +45,17 @@ export function requiredMinimumDistribution(age, priorYearEndBalance, options = 
   };
 }
 
+// Planned real spend per period, `years` from now. laterIncome is Social Security or a pension that
+// has not started: [{ startsInYears, amount }], with amount real dollars in the same period as base.
+function plannedSpend(base, laterIncome, years) {
+  const income = laterIncome.reduce((s, x) => (years >= x.startsInYears ? s + x.amount : s), 0);
+  return Math.max(0, base - income);
+}
+
 // Withdraw a fixed real amount monthly from a portfolio path.
 // portfolioValues: number[] (monthly nominal portfolio values WITHOUT withdrawals)
 // monthlySpend: real monthly spend amount (constant in real terms)
-// options: { periodsPerYear = 12, inflationRate = 0, cashBufferMonths = 0, guardrail = 'none', startingValue = 0 }
+// options: { periodsPerYear = 12, inflationRate = 0, cashBufferMonths = 0, guardrail = 'none', startingValue = 0, laterIncome = [] }
 // Returns: { balances, depletedYear, maxDrawdown, terminalReal, yearsLasted, bufferBalance, bufferRefills }
 export function drawdownPath(portfolioValues, monthlySpend, options = {}) {
   const {
@@ -57,6 +64,7 @@ export function drawdownPath(portfolioValues, monthlySpend, options = {}) {
     cashBufferMonths = 0,
     guardrail = 'none',
     startingValue,
+    laterIncome = [],
   } = options;
   const n = portfolioValues.length;
   if (n === 0) {
@@ -86,6 +94,7 @@ export function drawdownPath(portfolioValues, monthlySpend, options = {}) {
   let drawdownOccurred = false; // Track if portfolio fell below 90% of peak
 
   // Guardrail state
+  let planned = monthlySpend;
   let currentSpend = monthlySpend;
 
   // Track nominal balance (portfolio value without withdrawals minus portfolio withdrawals)
@@ -97,6 +106,11 @@ export function drawdownPath(portfolioValues, monthlySpend, options = {}) {
     const yearFraction = i / periodsPerYear;
     const inflationFactor = (1 + inflationRate) ** yearFraction;
 
+    // Income that starts now lowers the plan, and whatever a guardrail made of it, by as much.
+    const nextPlanned = plannedSpend(monthlySpend, laterIncome, yearFraction);
+    currentSpend = Math.max(0, currentSpend - (planned - nextPlanned));
+    planned = nextPlanned;
+
     // Apply guardrail if enabled (guardrailSpend expects real spend, real portfolio value)
     if (guardrail !== 'none') {
       const realPortfolioValue = nominalBalance / inflationFactor;
@@ -105,7 +119,7 @@ export function drawdownPath(portfolioValues, monthlySpend, options = {}) {
         realPortfolioValue,
         effectiveStartingValue,
         guardrail,
-        { wasCut: i > 0, originalSpend: monthlySpend, periodsPerYear, step: i }
+        { wasCut: i > 0, originalSpend: planned, periodsPerYear, step: i }
       );
       currentSpend = gr.nextSpend;
     }
@@ -200,7 +214,7 @@ export function drawdownPath(portfolioValues, monthlySpend, options = {}) {
 // constant real withdrawal rate that (a) never depletes the portfolio (SWR) and
 // (b) never ends below the original real principal (PWR).
 // portfolioValues: monthly real portfolio value series (from weights × prices)
-// options: { horizonYears = 30, periodsPerYear = 12, inflationRate = 0, monthlySpend, referenceRate = 0.04, minWindows = MIN_WINDOWS, startingValue = portfolioValues[0] }
+// options: { horizonYears = 30, periodsPerYear = 12, inflationRate = 0, monthlySpend, referenceRate = 0.04, minWindows = MIN_WINDOWS, startingValue = portfolioValues[0], laterIncome = [] }
 // startingValue: the user's portfolio in dollars, which monthlySpend is drawn from; every window is replayed from it.
 // successRate = share of windows where `monthlySpend` (dollars, the user's spend) survives;
 // without monthlySpend it falls back to referenceRate * startValue.
@@ -218,6 +232,7 @@ export function rollingWithdrawalRates(portfolioValues, options = {}) {
     monthlySpend: userMonthlySpend,
     minWindows = MIN_WINDOWS,
     startingValue = portfolioValues[0],
+    laterIncome = [],
   } = options;
   const horizonMonths = horizonYears * periodsPerYear;
   const n = portfolioValues.length;
@@ -232,7 +247,7 @@ export function rollingWithdrawalRates(portfolioValues, options = {}) {
   const effectiveMonths = Math.min(horizonMonths, n);
   const effectiveYears = effectiveMonths / periodsPerYear;
 
-  if (effectiveMonths < 12) {
+  if (effectiveMonths < periodsPerYear) {
     // Need at least 1 year of data
     return {
       swr: 0,
@@ -302,11 +317,16 @@ export function rollingWithdrawalRates(portfolioValues, options = {}) {
     // Evaluate at referenceRate for success rate (not at SWR)
     // The user's spend is in dollars of their own portfolio (startingValue), so scale it to
     // this window's start: the same as replaying their portfolio through the window's returns.
+    const scale = startValue / startingValue;
     const monthlySpendRef =
       userMonthlySpend != null
-        ? (userMonthlySpend * startValue) / startingValue
+        ? userMonthlySpend * scale
         : (referenceRate * startValue) / periodsPerYear;
-    const refResult = drawdownPath(slice, monthlySpendRef, { periodsPerYear, inflationRate });
+    const refResult = drawdownPath(slice, monthlySpendRef, {
+      periodsPerYear,
+      inflationRate,
+      laterIncome: laterIncome.map(x => ({ ...x, amount: x.amount * scale })),
+    });
 
     samples.push({
       startIndex: start,
@@ -379,7 +399,7 @@ function percentile(sorted, p) {
 // vols: { ticker: annualizedVol }
 // corrMatrix: { ticker: { [ticker2]: correlation } }
 // options: { bootstrap: { ticker: annualReturns[] } (equal length, same years) resamples whole historical years
-//   in 12-month blocks instead of drawing Gaussian shocks, simulations, steps, monthlySpend, inflationRate, driftMode, expectedReturns, threshold, seed, guardrail, startingValue, age }
+//   in 12-month blocks instead of drawing Gaussian shocks, simulations, steps, monthlySpend, inflationRate, driftMode, expectedReturns, threshold, seed, guardrail, startingValue, age, laterIncome }
 // Returns: { terminalValues, successRate, bands: { p10, p25, p50, p75, p90 }, stats, depletionYears }
 export function monteCarloWithWithdrawals(allCloses, weights, vols, corrMatrix, options = {}) {
   const {
@@ -395,6 +415,7 @@ export function monteCarloWithWithdrawals(allCloses, weights, vols, corrMatrix, 
     startingValue = 0,
     age,
     bootstrap = null,
+    laterIncome = [],
   } = options;
 
   const tickers = Object.keys(weights);
@@ -536,7 +557,7 @@ export function monteCarloWithWithdrawals(allCloses, weights, vols, corrMatrix, 
       // Apply monthly withdrawal (inflation-adjusted)
       const yearFraction = step / 12;
       const inflationFactor = (1 + inflationRate) ** yearFraction;
-      let realSpend = monthlySpend * inflationFactor;
+      let realSpend = plannedSpend(monthlySpend, laterIncome, yearFraction) * inflationFactor;
 
       // Apply guardrail if enabled
       if (guardrail !== 'none') {
@@ -551,7 +572,8 @@ export function monteCarloWithWithdrawals(allCloses, weights, vols, corrMatrix, 
         realSpend = gr.nextSpend;
       }
 
-      portfolioValue = Math.max(0, portfolioValue * rebalReturn - realSpend);
+      // Spend first, then grow what is left (contract 1, and drawdownPath).
+      portfolioValue = Math.max(0, portfolioValue - realSpend) * rebalReturn;
 
       pathValues[sim][step] = portfolioValue;
 
@@ -644,20 +666,24 @@ function bracketFillSequence(bal, monthlySpend, { rmdMonthly, headroom, conversi
   };
 }
 
+// Traditional withdrawals that stay in the target bracket, dollars a year (a heuristic).
+const BRACKET_CAP_PER_YEAR = 44000;
+
 // Withdrawal sequencing: determine which account to draw from each month.
 // Order: Taxable → Traditional (max of needed and RMD) → Roth
 // accounts: { "Taxable": balance, "Traditional IRA / 401k": balance, "Roth IRA": balance }
 // monthlySpend: total monthly spend needed
-// options: { strategy?: 'taxable-first' | 'bracket-fill', rothConversionMonthly?: number (bracket-fill only), bracketHeuristic?: boolean, rmdByAccount?: Record<string, number>, traditionalBracketCap?: number }
-// rmdByAccount and traditionalBracketCap are MONTHLY values (not annual)
-// Returns: { byAccount (monthly), totalSpend (monthly), bracketUsed (monthly), shortfall (monthly), rmdSurplus }
+// options: { strategy?: 'taxable-first' | 'bracket-fill', rothConversion?: number (bracket-fill only), bracketHeuristic?: boolean, rmdByAccount?: Record<string, number>, traditionalBracketCap?: number }
+// Every amount, in and out, is per the same period as monthlySpend. Only the default bracket cap
+// assumes a month; yearlyWithdrawals passes yearly amounts throughout.
+// Returns: { byAccount, totalSpend, bracketUsed, shortfall, rmdSurplus }
 export function withdrawalSequence(accounts, monthlySpend, options = {}) {
   const {
     bracketHeuristic = false,
     rmdByAccount = {},
-    traditionalBracketCap = 44000 / 12,
+    traditionalBracketCap = BRACKET_CAP_PER_YEAR / 12,
     strategy = 'taxable-first',
-    rothConversionMonthly = 0,
+    rothConversion = 0,
   } = options;
 
   const taxableBalance = accounts.Taxable ?? 0;
@@ -671,7 +697,7 @@ export function withdrawalSequence(accounts, monthlySpend, options = {}) {
     return bracketFillSequence({ taxableBalance, traditionalBalance, rothBalance }, monthlySpend, {
       rmdMonthly,
       headroom: traditionalBracketCap,
-      conversion: rothConversionMonthly,
+      conversion: rothConversion,
     });
   }
 
@@ -726,6 +752,21 @@ export function withdrawalSequence(accounts, monthlySpend, options = {}) {
     shortfall,
     rmdSurplus,
   };
+}
+
+// One year of withdrawals per account. withdrawalSequence works in any period as long as every
+// amount uses the same one; a year keeps a small account from being drawn past its balance.
+// Returns withdrawalSequence's result in dollars per year.
+export function yearlyWithdrawals(accounts, yearlySpend, options = {}) {
+  const { birthYear, strategy, rothConversionAnnual = 0 } = options;
+  const traditional = 'Traditional IRA / 401k';
+  const { rmd } = requiredMinimumDistribution(73, accounts[traditional] ?? 0, { birthYear });
+  return withdrawalSequence(accounts, yearlySpend, {
+    strategy,
+    rmdByAccount: { [traditional]: rmd },
+    traditionalBracketCap: BRACKET_CAP_PER_YEAR,
+    rothConversion: rothConversionAnnual,
+  });
 }
 
 // VPW (Variable Percentage Withdrawal) table based on standard mortality tables
@@ -826,6 +867,7 @@ const VPW_TABLE = {
 // policy: 'rpr-80' | 'guyton-klinger' | 'vpw'
 // opts: { periodsPerYear = 12, initialRate, upperGuardrail, lowerGuardrail, age, vpwTable, originalSpend, wasCut, step }
 // Returns: { nextSpend, policyState, cutRate, gkState, withdrawalRate }
+
 export function guardrailSpend(currentSpend, portfolioValue, startingValue, policy, opts = {}) {
   const periodsPerYear = opts.periodsPerYear ?? 12;
   const step = opts.step ?? 0; // current step (month) for year-boundary evaluation
@@ -947,7 +989,8 @@ export function guardrailSpend(currentSpend, portfolioValue, startingValue, poli
 // ssStartAge: age when SS starts
 // pensionStartAge: age when pension starts
 // currentAge: current age of the person
-// Returns: { netMonthlySpend, bridgeYears, ssActive, pensionActive }
+// Returns: { netMonthlySpend, bridgeYears, ssActive, pensionActive, laterIncome }
+// laterIncome: the income not yet paid, for the simulations to apply from the year it starts.
 export function netSpend(
   grossSpend,
   ssMonthly,
@@ -960,12 +1003,14 @@ export function netSpend(
   let ssActive = false;
   let pensionActive = false;
   let bridgeYears = 0;
+  const laterIncome = [];
 
   if (ssMonthly > 0 && currentAge >= ssStartAge) {
     netMonthlySpend -= ssMonthly;
     ssActive = true;
   } else if (ssMonthly > 0) {
     bridgeYears = ssStartAge - currentAge;
+    laterIncome.push({ startsInYears: ssStartAge - currentAge, amount: ssMonthly });
   }
 
   if (pensionMonthly > 0 && currentAge >= pensionStartAge) {
@@ -973,9 +1018,26 @@ export function netSpend(
     pensionActive = true;
   } else if (pensionMonthly > 0) {
     bridgeYears = Math.max(bridgeYears, pensionStartAge - currentAge);
+    laterIncome.push({ startsInYears: pensionStartAge - currentAge, amount: pensionMonthly });
   }
 
   netMonthlySpend = Math.max(0, netMonthlySpend);
 
-  return { netMonthlySpend, bridgeYears, ssActive, pensionActive };
+  return { netMonthlySpend, bridgeYears, ssActive, pensionActive, laterIncome };
+}
+
+// netSpend from the saved retirement inputs, plus the current age.
+export function spendPlan(retirement, currentYear) {
+  const currentAge = currentYear - (retirement.birthYear ?? 1960);
+  return {
+    currentAge,
+    ...netSpend(
+      retirement.monthlySpend,
+      retirement.socialSecurityMonthly,
+      retirement.pensionMonthly,
+      retirement.socialSecurityStartAge ?? 67,
+      retirement.pensionStartAge ?? 65,
+      currentAge
+    ),
+  };
 }

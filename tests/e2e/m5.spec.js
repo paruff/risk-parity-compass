@@ -90,3 +90,35 @@ test('keyboard: arrow keys move between tabs and plan tools are reachable', asyn
   await page.getByRole('button', { name: 'Export plan' }).focus();
   await expect(page.getByRole('button', { name: 'Export plan' })).toBeFocused();
 });
+
+test('an exported plan brings back learning, templates and comparison mode', async ({ page }) => {
+  const kept = {
+    learning: { rubricChoice: 'advanced', modules: { swr: { done: true } } },
+    selectedTemplateId: 'golden-butterfly',
+    extraTemplateIds: ['permanent-portfolio'],
+    comparisonMode: false,
+  };
+  const saved = () =>
+    page.evaluate(() => {
+      const s = JSON.parse(localStorage.getItem('rpcompass_state'));
+      const { learning, selectedTemplateId, extraTemplateIds, comparisonMode } = s;
+      return { learning, selectedTemplateId, extraTemplateIds, comparisonMode };
+    });
+  await page.evaluate(s => localStorage.setItem('rpcompass_state', JSON.stringify(s)), kept);
+  await page.reload();
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: 'Export plan' }).click(),
+  ]);
+  const buffer = await readFile(await download.path());
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  expect(await saved()).not.toEqual(kept);
+  await page.setInputFiles('input[aria-label="Import plan file"]', {
+    name: 'plan.json',
+    mimeType: 'application/json',
+    buffer,
+  });
+  await expect(page.getByText('Plan imported.')).toBeVisible();
+  await expect.poll(saved).toEqual(kept);
+});

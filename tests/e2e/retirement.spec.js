@@ -137,3 +137,64 @@ test('No comparison is shown when the guardrail is None', async ({ page }) => {
   await expect(page.getByText('Safe Withdrawal Rate (SWR)')).toBeVisible({ timeout: 120000 });
   await expect(page.getByTestId('guardrail-comparison')).toHaveCount(0);
 });
+
+test('withdrawal table shows one year per account, net of Social Security', async ({ page }) => {
+  // Worked by hand: 4,000 - 2,500 already being paid = 1,500 x 12 = $18,000 from taxable.
+  // Born 1955, so an RMD is still due: 500,000 / 26.5 = $18,868. Total $36,868.
+  await page.fill('#acct-Taxable', '1000000');
+  await page.locator('[id="acct-Traditional IRA / 401k"]').fill('500000');
+  await page.locator('[id="acct-Roth IRA"]').fill('0');
+  await page.click('button:has-text("Run Analysis")');
+  await expect(page.getByText('Risk Parity Weights')).toBeVisible({ timeout: 60000 });
+  await page.click('button:has-text("Retirement")');
+  await page.fill('#ret-monthly-spend', '4000');
+  await page.fill('#ret-birth-year', '1955');
+  await page.fill('#ret-ss-monthly', '2500');
+  await clickRetirementCalculate(page);
+  const table = page.getByRole('table', { name: 'Yearly withdrawals' });
+  await expect(table.locator('tbody tr')).toHaveText(
+    [
+      'Taxable$18,000——$18,000',
+      'Traditional IRA / 401k—$18,868—$18,868',
+      'Roth IRA———$0.00',
+      'Yearly Total$18,000$18,868$0.00$36,868',
+    ],
+    { timeout: 90000 }
+  );
+});
+
+test('a failed calculation can be retried', async ({ page }) => {
+  await page.click('button:has-text("Run Analysis")');
+  await expect(page.getByText('Risk Parity Weights')).toBeVisible({ timeout: 60000 });
+  await page.click('button:has-text("Retirement")');
+  const ids = ['acct-Taxable', 'acct-Traditional IRA / 401k', 'acct-Roth IRA'];
+  for (const id of ids) await page.locator(`[id="${id}"]`).fill('0');
+  await clickRetirementCalculate(page);
+  await expect(page.locator('#panel-retirement [role="alert"]')).toBeVisible({ timeout: 60000 });
+  await page.locator('#acct-Taxable').fill('100000');
+  await clickRetirementCalculate(page);
+  await expect(page.getByTestId('metric-swr')).toHaveText(/^\d+(\.\d+)?%$/, { timeout: 90000 });
+  await expect(page.locator('#panel-retirement [role="alert"]')).toHaveCount(0);
+});
+
+test('results are marked outdated when inputs change, and cleared by a new analysis', async ({
+  page,
+}) => {
+  await page.click('button:has-text("Run Analysis")');
+  await expect(page.getByText('Risk Parity Weights')).toBeVisible({ timeout: 60000 });
+  await page.click('button:has-text("Retirement")');
+  await clickRetirementCalculate(page);
+  await expect(page.getByTestId('metric-swr')).toBeVisible({ timeout: 90000 });
+  const notice = page.getByText('Inputs changed since this projection');
+  await expect(notice).toHaveCount(0);
+  await page.fill('#ret-monthly-spend', '3000');
+  await expect(notice).toBeVisible();
+  await clickRetirementCalculate(page);
+  await expect(notice).toHaveCount(0);
+  await page.locator('#acct-Taxable').fill('300000');
+  await expect(notice).toBeVisible();
+  await page.getByRole('button', { name: 'Recalculate' }).click();
+  await expect(page.getByText('Risk Parity Weights')).toBeVisible({ timeout: 60000 });
+  await page.getByRole('tab', { name: 'Retirement' }).click();
+  await expect(page.getByTestId('metric-swr')).toHaveCount(0);
+});

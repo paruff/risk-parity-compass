@@ -48,6 +48,7 @@ export default function HoldingsTab({
   updateHolding,
 }) {
   const [edited, setEdited] = useState(() => new Set()); // 'account|ticker' typed this visit
+  const [pasted, setPasted] = useState(null); // { rows, skipped } of the last paste
   const values = valueByTicker(currentHoldings, prices);
   const valueByAcct = Object.fromEntries(
     ACCOUNT_TYPES.map(acct => [acct, holdingsValue(currentHoldings[acct], prices)])
@@ -125,8 +126,25 @@ export default function HoldingsTab({
             placeholder="Paste CSV: Account, Ticker, Shares — e.g. Taxable,SPY,100 (use CASH and dollars for cash)"
             className="sd-input"
             style={{ ...S.input, height: 64, fontFamily: 'monospace', fontSize: 14 }}
-            onPaste={handlePaste}
+            onPaste={e => setPasted(handlePaste(e))}
           />
+          <div
+            role="status"
+            data-testid="paste-result"
+            style={{ fontSize: 13, color: C.onSurfaceMuted, marginTop: 6 }}
+          >
+            {pasted && `Added ${pasted.rows.length} row${pasted.rows.length === 1 ? '' : 's'}.`}
+            {pasted?.skipped.length > 0 && (
+              <div style={{ color: C.warning }}>
+                Not added:
+                {pasted.skipped.map(({ line, reason }, i) => (
+                  <div key={i}>
+                    {line} ({reason})
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
 
         {ACCOUNT_TYPES.map(acct => (

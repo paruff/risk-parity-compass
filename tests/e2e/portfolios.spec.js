@@ -111,3 +111,17 @@ test('Load button on a template card loads that template', async ({ page }) => {
   await expect(page.getByText('Risk Parity Weights')).toBeVisible({ timeout: 60000 });
   await expect(page.getByText('GLDM').first()).toBeVisible({ timeout: 60000 });
 });
+
+test('Template comparison tests the spending from the Retirement tab', async ({ page }) => {
+  // The defaults are $4,000 a month from $100,000: gone in about two years, so no 30-year window
+  // survives and the balance falls all the way to zero.
+  await pickGoldenButterfly(page);
+  const success = page.getByTestId('metric-successRate-golden-butterfly');
+  await expect(success).toHaveText('0.0%', { timeout: 60000 });
+  await expect(page.getByTestId('metric-maxDrawdown-golden-butterfly')).toHaveText('100.0%');
+  // $100 a month is 1.2% a year, which every window since 1928 survives.
+  await page.getByRole('tab', { name: 'Retirement' }).click();
+  await page.fill('#ret-monthly-spend', '100');
+  await page.getByRole('tab', { name: 'Portfolios' }).click();
+  await expect(success).toHaveText('100.0%', { timeout: 60000 });
+});
