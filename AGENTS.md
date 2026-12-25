@@ -34,7 +34,7 @@ Every node subprocess needs `env -u NODE_OPTIONS <cmd>` (the shim is broken).
 ## Workflow
 
 - One issue = one branch = one PR (< 400 changed lines). **Agents never merge.**
-- Docs before code: a change that adds or alters a requirement (`docs/prd.md`) or contract (`docs/spec.md`) needs an accepted `intent.md`, then `spec.md`, then `plan.md` in `docs/changes/<issue>-<name>/`. Anything else needs only an issue. Only the owner accepts; never mark a file Accepted on your own.
+- Docs before code: a change that builds, adds or alters a requirement (`docs/prd.md`) or contract (`docs/spec.md`) needs an accepted `intent.md`, then `spec.md`, then `plan.md` in `docs/changes/<issue>-<name>/`. Anything else needs only an issue. Only the owner accepts; never mark a file Accepted on your own.
 - Status lives in GitHub issues and milestones. Never record it in the docs.
 - Conventional Commits (commitlint via Lefthook). Prettier reformats on commit.
 - Gates: test, lint, format, docs:check, build, test:e2e, Lighthouse CI (perf ≥ 0.9, a11y ≥ 0.95, best-practices ≥ 0.9, SEO ≥ 0.9). A11y is 0.95 not 1.0 (gradient button contrast, see `DESIGN.md`).

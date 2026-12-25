@@ -60,7 +60,7 @@ This is a client-only app with no accounts, but it handles financial data and un
 - [ ] **Mocks are realistic.** Yahoo mocks carry timestamps and enough points (≥ 600 monthly for a 30-year horizon); a mock that cannot satisfy the code path is a test bug.
 - [ ] **E2E asserts values.** Metric cells match `/^\d+(\.\d+)?%$/`; zero `NaN`; error banner absent. Ambiguous selectors (`has-text("Calculate")` also matches "Recalculate") are a defect.
 - [ ] **Spec conformance.** Behaviour matches `docs/spec.md` §3 contracts; a deliberate deviation is recorded in the spec.
-- [ ] **Change folder.** The diff matches the accepted `spec.md` and `plan.md`. If there is no folder, the change really does leave `docs/prd.md` and `docs/spec.md` contracts alone.
+- [ ] **Change folder.** The diff matches the accepted `spec.md` and `plan.md`. If there is no folder, the change really does not build, add or alter a requirement in `docs/prd.md` or a contract in `docs/spec.md`.
 - [ ] **Docs match code.** README, `Known Limitations.md`, `docs/prd.md`, and test counts quoted anywhere.
 
 ## 4. Design and accessibility

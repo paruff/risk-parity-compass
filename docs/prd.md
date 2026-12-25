@@ -2,7 +2,7 @@
 
 What the product must do. Each requirement serves an outcome (O1–O11) in [`vision.md`](vision.md). Order and priority are in [`roadmap.md`](roadmap.md), calculation contracts in [`spec.md`](spec.md), and progress in GitHub.
 
-A change that adds or alters a requirement gets a folder in `docs/changes/`, and updates this file when it ships.
+A change that builds, adds or alters a requirement gets a folder in `docs/changes/`, and updates this file when it ships.
 
 ## The main job
 
@@ -23,7 +23,7 @@ Step 2 is only partly true today: account balances are still typed by hand. FR-1
 | FR-3 | Monthly drawdown with inflation and cash buffer; rolling historical backtest | O2 | [M1](https://github.com/paruff/risk-parity-compass/milestone/1), [M2](https://github.com/paruff/risk-parity-compass/milestone/2) |
 | FR-4 | Seeded Monte Carlo with withdrawals, percentile fan chart | O1, O2 | [M1](https://github.com/paruff/risk-parity-compass/milestone/1) |
 | FR-5 | RMD table (73/75 eligibility), withdrawal sequencing taxable → traditional → Roth | O3 | [M2](https://github.com/paruff/risk-parity-compass/milestone/2) |
-| FR-6 | Guardrails `rpr-80`, `guyton-klinger`, `vpw`; Social Security/pension netting; bridge years | O1 | [M3](https://github.com/paruff/risk-parity-compass/milestone/3) |
+| FR-6 | Guardrails `rpr-80`, `guyton-klinger`, `vpw`; Social Security/pension netting; bridge years. Only `rpr-80` can be selected; the other two wait for FR-28 and [#81](https://github.com/paruff/risk-parity-compass/issues/81) | O1 | [M3](https://github.com/paruff/risk-parity-compass/milestone/3) |
 | FR-7 | Static vs guardrail outcome comparison on the Retirement tab | O1 | [M3](https://github.com/paruff/risk-parity-compass/milestone/3) |
 | FR-8 | Correctness remediation of M1–M3 (compounding, units, honest success rate, guardrail periods) | O7 | [M3.5](https://github.com/paruff/risk-parity-compass/milestone/4) |
 | FR-9 | Template library; compare up to 3 templates with the user's portfolio; diversification score | O4 | [M4](https://github.com/paruff/risk-parity-compass/milestone/5) |

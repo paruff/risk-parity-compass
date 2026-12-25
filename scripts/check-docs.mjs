@@ -10,17 +10,39 @@ const FOLDER_NAME = /^\d+-[a-z0-9]+(-[a-z0-9]+)*$/;
 const isAccepted = text => /^\*\*Status:\*\* Accepted\s*$/m.test(text);
 const isPlaceholder = target => /[<*…]/.test(target);
 
+const isChangeRecord = file => /^docs\/changes\/(?!_template\/)[^/]+\/./.test(file);
+
+function decode(target) {
+  try {
+    return decodeURIComponent(target);
+  } catch {
+    return target; // malformed escape: look it up as written, so it is reported as missing
+  }
+}
+
+// Looks up files and their folders by exact case, so macOS and CI agree.
+export function pathLookup(files) {
+  const known = new Set(['.']);
+  for (const file of files) {
+    for (let path = file; path !== '.'; path = posix.dirname(path)) known.add(path);
+  }
+  return path => known.has(path.replace(/\/$/, ''));
+}
+
 export function findBrokenLinks(docs, exists) {
   const broken = [];
-  for (const [file, text] of Object.entries(docs)) {
+  for (const [file, source] of Object.entries(docs)) {
+    const text = source.replace(/^\s*(```|~~~)[^]*?^\s*\1.*$/gm, '');
     const check = (target, repoPath) => {
       if (!exists(repoPath)) broken.push({ file, target });
     };
-    for (const [, target] of text.matchAll(/\]\(([^)\s]+)[^)]*\)/g)) {
+    for (const [, target] of text.replace(/`[^`\n]*`/g, '').matchAll(/\]\(([^)\s]+)[^)]*\)/g)) {
       if (/^([a-z][a-z+.-]*:|#)/i.test(target) || isPlaceholder(target)) continue;
-      const path = decodeURIComponent(target.split('#')[0]);
+      const path = decode(target.split('#')[0]);
       check(target, posix.normalize(posix.join(posix.dirname(file), path)));
     }
+    // A change's plan may name docs it creates or deletes, and it stays as a record.
+    if (isChangeRecord(file)) continue;
     for (const [, target] of text.matchAll(/`(docs\/[^`\s]*)`/g)) {
       if (!isPlaceholder(target)) check(target, target);
     }
@@ -51,12 +73,15 @@ export function findStageProblems(files) {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const paths = execFileSync('git', ['ls-files', '-z', '*.md'], { encoding: 'utf8' })
+  // Includes new files that are not committed yet, so a local pass matches CI.
+  const args = ['ls-files', '-z', '--cached', '--others', '--exclude-standard'];
+  const files = execFileSync('git', args, { encoding: 'utf8' })
     .split('\0')
-    .filter(path => path && !path.startsWith('docs/superpowers/') && existsSync(path));
+    .filter(path => path && existsSync(path));
+  const paths = files.filter(path => path.endsWith('.md') && !path.startsWith('docs/superpowers/'));
   const docs = Object.fromEntries(paths.map(path => [path, readFileSync(path, 'utf8')]));
   const problems = [
-    ...findBrokenLinks(docs, existsSync).map(b => `${b.file}: ${b.target} does not exist`),
+    ...findBrokenLinks(docs, pathLookup(files)).map(b => `${b.file}: ${b.target} does not exist`),
     ...findStageProblems(docs),
   ];
   problems.forEach(problem => console.error(problem));

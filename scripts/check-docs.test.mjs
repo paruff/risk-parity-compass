@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { expect, it } from 'vitest';
-import { findBrokenLinks, findStageProblems } from './check-docs.mjs';
+import { findBrokenLinks, findStageProblems, pathLookup } from './check-docs.mjs';
 
 const exists = p => ['docs/spec.md', 'Known Limitations.md'].includes(p);
 const broken = text => findBrokenLinks({ 'docs/a.md': text }, exists).map(b => b.target);
@@ -19,9 +19,9 @@ it('resolves relative links, anchors and encoded spaces', () => {
 });
 
 it('skips web links, anchors and placeholders', () => {
-  expect(
-    broken('[a](https://x.y) [b](#top) `docs/changes/<issue>-<name>/` `docs/*.md`')
-  ).toEqual([]);
+  expect(broken('[a](https://x.y) [b](#top) `docs/changes/<issue>-<name>/` `docs/*.md`')).toEqual(
+    []
+  );
 });
 
 it('accepts a folder that stops at intent, and ignores the template and README', () => {
@@ -51,4 +51,29 @@ it.each([
   ['bad name', { 'docs/changes/Share_Portfolio/intent.md': accepted }],
 ])('reports one problem: %s', (_, files) => {
   expect(findStageProblems(files)).toHaveLength(1);
+});
+
+it('ignores links inside code, but still checks backticked docs paths outside fences', () => {
+  const fence = '```js\nhandlers[type](event); // `docs/gone.md`\n```\n';
+  expect(broken(`${fence}\`[a](nope.md)\` \`docs/plan.md\``)).toEqual(['docs/plan.md']);
+});
+
+it('reports a malformed percent sign instead of crashing', () => {
+  expect(broken('[a](100%.md)')).toEqual(['100%.md']);
+});
+
+it('lets a change folder name docs it creates or deletes, but still checks its links', () => {
+  const docs = { [`${D}/plan.md`]: 'Delete `docs/plan.md`. [x](gone.md)' };
+  expect(findBrokenLinks(docs, exists).map(b => b.target)).toEqual(['gone.md']);
+});
+
+it('looks paths up by exact case and includes folders', () => {
+  const has = pathLookup(['docs/changes/README.md']);
+  expect(['docs/changes/README.md', 'docs/changes/', 'docs', '.'].map(has)).toEqual([
+    true,
+    true,
+    true,
+    true,
+  ]);
+  expect(['docs/changes/readme.md', 'docs/gone/'].map(has)).toEqual([false, false]);
 });
