@@ -25,6 +25,7 @@ export default function RetirementTab({
     retirementResults && !retirementResults.error
       ? yearlyWithdrawals(accounts, retirementResults.netMonthlySpend * 12, {
           birthYear: retirement.birthYear,
+          currentYear: new Date().getFullYear(),
           strategy: retirement.sequenceStrategy,
           rothConversionAnnual: retirement.rothConversionAnnual,
         })
