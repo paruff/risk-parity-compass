@@ -232,7 +232,7 @@ export function rollingWithdrawalRates(portfolioValues, options = {}) {
   const effectiveMonths = Math.min(horizonMonths, n);
   const effectiveYears = effectiveMonths / periodsPerYear;
 
-  if (effectiveMonths < 12) {
+  if (effectiveMonths < periodsPerYear) {
     // Need at least 1 year of data
     return {
       swr: 0,
@@ -551,7 +551,8 @@ export function monteCarloWithWithdrawals(allCloses, weights, vols, corrMatrix, 
         realSpend = gr.nextSpend;
       }
 
-      portfolioValue = Math.max(0, portfolioValue * rebalReturn - realSpend);
+      // Spend first, then grow what is left (contract 1, and drawdownPath).
+      portfolioValue = Math.max(0, portfolioValue - realSpend) * rebalReturn;
 
       pathValues[sim][step] = portfolioValue;
 
@@ -826,6 +827,21 @@ const VPW_TABLE = {
 // policy: 'rpr-80' | 'guyton-klinger' | 'vpw'
 // opts: { periodsPerYear = 12, initialRate, upperGuardrail, lowerGuardrail, age, vpwTable, originalSpend, wasCut, step }
 // Returns: { nextSpend, policyState, cutRate, gkState, withdrawalRate }
+
+// One year of withdrawals per account. withdrawalSequence works in any period as long as every
+// amount uses the same one; a year keeps a small account from being drawn past its balance.
+// Returns withdrawalSequence's result in dollars per year.
+export function yearlyWithdrawals(accounts, yearlySpend, options = {}) {
+  const { birthYear, strategy, rothConversionAnnual = 0 } = options;
+  const traditional = 'Traditional IRA / 401k';
+  const { rmd } = requiredMinimumDistribution(73, accounts[traditional] ?? 0, { birthYear });
+  return withdrawalSequence(accounts, yearlySpend, {
+    strategy,
+    rmdByAccount: { [traditional]: rmd },
+    traditionalBracketCap: 44000,
+    rothConversionMonthly: rothConversionAnnual,
+  });
+}
 export function guardrailSpend(currentSpend, portfolioValue, startingValue, policy, opts = {}) {
   const periodsPerYear = opts.periodsPerYear ?? 12;
   const step = opts.step ?? 0; // current step (month) for year-boundary evaluation

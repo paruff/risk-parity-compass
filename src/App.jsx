@@ -151,11 +151,6 @@ export default function App() {
     socialSecurityStartAge: 67,
     pensionStartAge: 65,
   });
-  // Draw-order options shared by every withdrawal-sequencing call in the Retirement tab.
-  const seqExtra = () => ({
-    strategy: retirement.sequenceStrategy,
-    rothConversionMonthly: (retirement.rothConversionAnnual ?? 0) / 12,
-  });
   const [retirementResults, setRetirementResults] = useState(null);
   const [retirementCalculating, setRetirementCalculating] = useState(false);
 
@@ -1393,7 +1388,6 @@ export default function App() {
               retirement={retirement}
               retirementCalculating={retirementCalculating}
               retirementResults={retirementResults}
-              seqExtra={seqExtra}
               setRetirement={setRetirement}
             />
           )}

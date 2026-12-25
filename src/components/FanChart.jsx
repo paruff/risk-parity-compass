@@ -21,6 +21,8 @@ export default function FanChart({ bands, steps, monthlySpend }) {
   const xScale = i => margin.left + (i / (steps - 1)) * innerWidth;
   const yScale = val => margin.top + innerHeight - (val / maxVal) * innerHeight;
 
+  const edge = vals => vals.map((v, i) => `${xScale(i)},${yScale(v)}`);
+
   return (
     <div style={{ width: '100%', maxWidth: width, margin: '0 auto' }}>
       <svg viewBox={`0 0 ${width} ${height}`} style={{ width: '100%', height: 'auto' }}>
@@ -36,18 +38,18 @@ export default function FanChart({ bands, steps, monthlySpend }) {
           />
         ))}
         <path
-          d={`M${bands.p10.map((v, i) => `${xScale(i)},${yScale(v)}`).join(' L')} L${bands.p90.map((v, i) => `${xScale(steps - 1 - i)},${yScale(v)}`).join(' L')} Z`}
+          d={`M${edge(bands.p10).join(' L')} L${edge(bands.p90).reverse().join(' L')} Z`}
           fill="#3b82f622"
         />
         <path
-          d={`M${bands.p25.map((v, i) => `${xScale(i)},${yScale(v)}`).join(' L')} L${bands.p75.map((v, i) => `${xScale(steps - 1 - i)},${yScale(v)}`).join(' L')} Z`}
+          d={`M${edge(bands.p25).join(' L')} L${edge(bands.p75).reverse().join(' L')} Z`}
           fill="#3b82f644"
         />
         <polyline
           fill="none"
           stroke="#3b82f6"
           strokeWidth={1.5}
-          points={bands.p50.map((v, i) => `${xScale(i)},${yScale(v)}`).join(' ')}
+          points={edge(bands.p50).join(' ')}
         />
         <line
           x1={margin.left}

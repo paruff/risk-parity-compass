@@ -6,7 +6,7 @@ import FanChart from '../components/FanChart';
 import {
   RMD_TABLE_VERSION,
   requiredMinimumDistribution,
-  withdrawalSequence,
+  yearlyWithdrawals,
 } from '../utils/withdrawal';
 
 export default function RetirementTab({
@@ -17,9 +17,18 @@ export default function RetirementTab({
   retirement,
   retirementCalculating,
   retirementResults,
-  seqExtra,
   setRetirement,
 }) {
+  // What to take from each account this year, after Social Security and pension income.
+  const yearly =
+    retirementResults && !retirementResults.error
+      ? yearlyWithdrawals(accounts, retirementResults.netMonthlySpend * 12, {
+          birthYear: retirement.birthYear,
+          strategy: retirement.sequenceStrategy,
+          rothConversionAnnual: retirement.rothConversionAnnual,
+        })
+      : null;
+
   return (
     <ErrorBoundary>
       <div role="tabpanel" id="panel-retirement" aria-labelledby="tab-retirement">
@@ -27,12 +36,13 @@ export default function RetirementTab({
           <div style={{ color: C.onSurfaceMuted, textAlign: 'center', marginTop: 60 }}>
             Run Analysis first to generate retirement projections.
           </div>
-        ) : retirementResults?.error ? (
-          <div style={S.bannerError} role="alert">
-            {retirementResults.error}
-          </div>
         ) : (
           <div>
+            {retirementResults?.error && (
+              <div style={S.bannerError} role="alert">
+                {retirementResults.error}
+              </div>
+            )}
             {/* Inputs Panel */}
             <div style={S.card}>
               <div style={S.cardTitle}>Retirement Parameters</div>
@@ -337,7 +347,7 @@ export default function RetirementTab({
             </div>
 
             {/* Results */}
-            {retirementResults && (
+            {yearly && (
               <div>
                 <div
                   role="status"
@@ -572,7 +582,7 @@ export default function RetirementTab({
                 <div style={S.card}>
                   <div style={S.cardTitle}>Withdrawal Sequencing</div>
                   <div style={S.tableWrap}>
-                    <table className="sd-table" style={S.table}>
+                    <table className="sd-table" style={S.table} aria-label="Yearly withdrawals">
                       <thead>
                         <tr>
                           <th style={S.th}>Account</th>
@@ -583,117 +593,27 @@ export default function RetirementTab({
                         </tr>
                       </thead>
                       <tbody>
-                        {(() => {
-                          const seq = withdrawalSequence(accounts, retirement.monthlySpend, {
-                            ...seqExtra(),
-                            rmdByAccount: Object.fromEntries(
-                              ACCOUNT_TYPES.filter(
-                                a => a.includes('IRA') || a.includes('401k')
-                              ).map(a => [
-                                a,
-                                requiredMinimumDistribution(73, accounts[a] ?? 0, {
-                                  birthYear: retirement.birthYear,
-                                }).rmd,
-                              ])
-                            ),
-                          });
-                          return [
-                            { name: 'Taxable', ...seq.byAccount.Taxable },
-                            {
-                              name: 'Traditional IRA / 401k',
-                              ...seq.byAccount['Traditional IRA / 401k'],
-                            },
-                            { name: 'Roth IRA', ...seq.byAccount['Roth IRA'] },
-                          ];
-                        })().map(row => (
-                          <tr key={row.name}>
-                            <td style={S.th}>{row.name}</td>
-                            <td style={S.td}>
-                              {row.taxable > 0 ? fmt.usd(row.taxable * 12) : '—'}
-                            </td>
-                            <td style={S.td}>
-                              {row.traditional > 0 ? fmt.usd(row.traditional * 12) : '—'}
-                            </td>
-                            <td style={S.td}>{row.roth > 0 ? fmt.usd(row.roth * 12) : '—'}</td>
-                            <td style={S.td}>
-                              {fmt.usd((row.taxable + row.traditional + row.roth) * 12)}
-                            </td>
+                        {ACCOUNT_TYPES.map(name => (
+                          <tr key={name}>
+                            <td style={S.th}>{name}</td>
+                            {ACCOUNT_TYPES.map(column => (
+                              <td key={column} style={S.td}>
+                                {column === name && yearly.byAccount[name] > 0
+                                  ? fmt.usd(yearly.byAccount[name])
+                                  : '—'}
+                              </td>
+                            ))}
+                            <td style={S.td}>{fmt.usd(yearly.byAccount[name])}</td>
                           </tr>
                         ))}
                         <tr>
                           <td style={S.th}>Yearly Total</td>
-                          <td style={S.td}>
-                            {(() => {
-                              const seq = withdrawalSequence(accounts, retirement.monthlySpend, {
-                                ...seqExtra(),
-                                rmdByAccount: Object.fromEntries(
-                                  ACCOUNT_TYPES.filter(
-                                    a => a.includes('IRA') || a.includes('401k')
-                                  ).map(a => [
-                                    a,
-                                    requiredMinimumDistribution(73, accounts[a] ?? 0, {
-                                      birthYear: retirement.birthYear,
-                                    }).rmd,
-                                  ])
-                                ),
-                              });
-                              return fmt.usd(seq.byAccount.Taxable * 12);
-                            })()}
-                          </td>
-                          <td style={S.td}>
-                            {(() => {
-                              const seq = withdrawalSequence(accounts, retirement.monthlySpend, {
-                                ...seqExtra(),
-                                rmdByAccount: Object.fromEntries(
-                                  ACCOUNT_TYPES.filter(
-                                    a => a.includes('IRA') || a.includes('401k')
-                                  ).map(a => [
-                                    a,
-                                    requiredMinimumDistribution(73, accounts[a] ?? 0, {
-                                      birthYear: retirement.birthYear,
-                                    }).rmd,
-                                  ])
-                                ),
-                              });
-                              return fmt.usd(seq.byAccount['Traditional IRA / 401k'] * 12);
-                            })()}
-                          </td>
-                          <td style={S.td}>
-                            {(() => {
-                              const seq = withdrawalSequence(accounts, retirement.monthlySpend, {
-                                ...seqExtra(),
-                                rmdByAccount: Object.fromEntries(
-                                  ACCOUNT_TYPES.filter(
-                                    a => a.includes('IRA') || a.includes('401k')
-                                  ).map(a => [
-                                    a,
-                                    requiredMinimumDistribution(73, accounts[a] ?? 0, {
-                                      birthYear: retirement.birthYear,
-                                    }).rmd,
-                                  ])
-                                ),
-                              });
-                              return fmt.usd(seq.byAccount['Roth IRA'] * 12);
-                            })()}
-                          </td>
-                          <td style={S.td}>
-                            {(() => {
-                              const seq = withdrawalSequence(accounts, retirement.monthlySpend, {
-                                ...seqExtra(),
-                                rmdByAccount: Object.fromEntries(
-                                  ACCOUNT_TYPES.filter(
-                                    a => a.includes('IRA') || a.includes('401k')
-                                  ).map(a => [
-                                    a,
-                                    requiredMinimumDistribution(73, accounts[a] ?? 0, {
-                                      birthYear: retirement.birthYear,
-                                    }).rmd,
-                                  ])
-                                ),
-                              });
-                              return fmt.usd(seq.totalSpend * 12);
-                            })()}
-                          </td>
+                          {ACCOUNT_TYPES.map(name => (
+                            <td key={name} style={S.td}>
+                              {fmt.usd(yearly.byAccount[name])}
+                            </td>
+                          ))}
+                          <td style={S.td}>{fmt.usd(yearly.totalSpend)}</td>
                         </tr>
                       </tbody>
                     </table>
