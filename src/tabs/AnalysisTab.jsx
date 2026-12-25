@@ -17,6 +17,7 @@ export default function AnalysisTab({
   failedTicker,
   perfData,
   prices,
+  pricesLoading,
   retryCountdown,
   riskContrib,
   runAnalysis,
@@ -101,7 +102,13 @@ export default function AnalysisTab({
           </div>
         )}
 
-        {analysisState === 'done' && (
+        {analysisState === 'done' && pricesLoading && (
+          <div style={{ color: C.onSurfaceMuted, textAlign: 'center', marginTop: 60 }}>
+            Loading prices…
+          </div>
+        )}
+
+        {analysisState === 'done' && !pricesLoading && (
           <>
             {/* Summary metrics */}
             <div

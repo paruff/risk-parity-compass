@@ -12,7 +12,7 @@ A change that builds, adds or alters a requirement gets a folder in `docs/change
 4. I see what to trade, in which account.
 5. I see what the portfolio can support in retirement.
 
-Step 2 is only partly true today: the app values your shares, but targets, trades and retirement still use account balances typed by hand. FR-19 fixes that.
+A balance is typed only for an account with no shares or cash entered.
 
 ## Built
 
@@ -34,15 +34,17 @@ Step 2 is only partly true today: the app values your shares, but targets, trade
 | FR-14 | Historical metrics withheld with a reason when history is too short; window count always shown | O7 | [M7](https://github.com/paruff/risk-parity-compass/milestone/8) |
 | FR-15 | Rolling metrics and Monte Carlo on 1928–2025 proxy history (block bootstrap by calendar year) when every holding has a proxy, labelled as such | O2 | [M7](https://github.com/paruff/risk-parity-compass/milestone/8) |
 | FR-16 | Bracket-filling draw order with optional Roth conversion, federal-only heuristic | O3 | [M7](https://github.com/paruff/risk-parity-compass/milestone/8) |
-| FR-17 | GOVZ, AVUV, KBWP supported; per-account cash balance reconciled to the account balance and shown after trades | O8 | [#65](https://github.com/paruff/risk-parity-compass/issues/65) |
-| FR-18 | Share entries validated: position value and weight shown; warning when invested + cash is >5% off the account balance, or a position is >10 points off target | O8 | [#64](https://github.com/paruff/risk-parity-compass/issues/64) |
+| FR-17 | GOVZ, AVUV, KBWP supported; cash entered per account, part of the account's value, and shown after trades | O8 | [#65](https://github.com/paruff/risk-parity-compass/issues/65) |
+| FR-18 | Share entries validated: position value and weight shown; warning when a position is >10 points off target | O8 | [#64](https://github.com/paruff/risk-parity-compass/issues/64) |
+| FR-19 | An account with shares or cash is worth shares × price + cash; targets, trades and retirement all use that value | O8 | [#69](https://github.com/paruff/risk-parity-compass/issues/69) |
+| FR-19a | An account with no shares and no cash uses its typed balance, labelled as typed | O8 | [#69](https://github.com/paruff/risk-parity-compass/issues/69) |
+| FR-19b | Every ticker held is priced, not only those in the ticker list; one without a price counts as $0 and says so | O7, O8 | [#69](https://github.com/paruff/risk-parity-compass/issues/69) |
 | FR-20 | Current values show on load and as shares are typed, without Run Analysis, with the oldest date the prices were collected; anything left out of the total is named | O8 | [M8](https://github.com/paruff/risk-parity-compass/milestone/9) |
 
 ## Planned
 
 | ID | Requirement | Outcome | Milestone | Issue |
 |---|---|---|---|---|
-| FR-19 | Account balance is derived from shares × price + cash; nobody types a balance they can derive | O8 | [M8](https://github.com/paruff/risk-parity-compass/milestone/9) | [#69](https://github.com/paruff/risk-parity-compass/issues/69) |
 | FR-21 | Chart of current allocation against target, with a text equivalent | O9 | [M9](https://github.com/paruff/risk-parity-compass/milestone/10) | [#71](https://github.com/paruff/risk-parity-compass/issues/71) |
 | FR-22 | Each account shown before and after the suggested trades | O9 | [M9](https://github.com/paruff/risk-parity-compass/milestone/10) | [#72](https://github.com/paruff/risk-parity-compass/issues/72) |
 | FR-23 | Portfolio value over time (scope to be settled in its intent) | O9 | [M9](https://github.com/paruff/risk-parity-compass/milestone/10) | [#73](https://github.com/paruff/risk-parity-compass/issues/73) |
