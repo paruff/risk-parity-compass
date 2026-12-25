@@ -1,6 +1,6 @@
 # Changes
 
-Each larger change gets a folder here, `docs/changes/<issue>-<short-name>/`, for example `docs/changes/70-share-portfolio/`. Copy the files from [`_template/`](_template/) one stage at a time.
+Each larger change gets a folder here, `docs/changes/<issue>-<short-name>/`, for example `docs/changes/69-derive-balances/`. Copy the files from [`_template/`](_template/) one stage at a time.
 
 | Stage | File | Answers | Starts when |
 |---|---|---|---|
