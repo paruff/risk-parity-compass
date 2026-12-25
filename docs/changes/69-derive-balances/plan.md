@@ -1,6 +1,6 @@
 # Plan: account balances come from my shares
 
-**Status:** Draft
+**Status:** Accepted
 **Spec:** [spec.md](spec.md)
 
 Three pull requests, each usable on its own, merged in order. The last closes #69.
