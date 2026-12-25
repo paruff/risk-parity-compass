@@ -29,7 +29,7 @@ scripts/update-prices.mjs  server-side snapshot refresh (npm run prices:update)
 tests/e2e/                Playwright with route-intercepted snapshot mocks (tests/e2e/helpers/mockPrices.js)
 ```
 
-Persistence keys: `rpcompass_state`, `rpcompass_scenarios`, `rpcompass_pricecache` (schemaVersion 2). Legacy `shannonsdemon_*` keys and plan files with `app: "shannonsdemon"` are read for migration only. Plan files export `app: "risk-parity-compass"`.
+Persistence keys: `rpcompass_state`, `rpcompass_scenarios`, `rpcompass_pricecache` (schemaVersion 2). Saved data is checked before the first render, by the same rules as an imported plan: a damaged part is repaired or replaced by its default, the app says so, and the original text is kept under `rpcompass_damaged`. Legacy `shannonsdemon_*` keys and plan files with `app: "shannonsdemon"` are read for migration only. Plan files export `app: "risk-parity-compass"`.
 
 ## 2. Requirements
 

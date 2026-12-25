@@ -51,7 +51,7 @@ npm run preview # preview the build on http://localhost:4173/risk-parity-compass
 4. **Run Analysis** — computes targets and generates trades
 5. **Retirement** — enter spend, horizon, inflation, birth year and any Social Security or pension income, then run the projection
 
-State persists in `localStorage` under `rpcompass_*` keys (schemaVersion 2). Data saved under the old `shannonsdemon_*` keys (the project's former name) is migrated on first load and left in place as a backup; plan files exported under the old name still import.
+State persists in `localStorage` under `rpcompass_*` keys (schemaVersion 2). Data saved under the old `shannonsdemon_*` keys (the project's former name) is migrated on first load and left in place as a backup; plan files exported under the old name still import. If saved data is damaged, the app keeps what it can read, uses defaults for the rest, tells you which parts, and lets you download the original.
 
 **Retirement tab** — Safe/Perpetual Withdrawal Rate, Monte Carlo success probability, RMDs, guardrails (None, RPR-80) and a static-vs-guardrail comparison. Every metric block carries a planning-estimate disclaimer. **Download PDF** uses the browser print dialog with a print stylesheet (no sidebar, nav or dark theme).
 

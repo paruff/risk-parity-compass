@@ -187,6 +187,7 @@ describe('damaged plan files', () => {
     [[null]],
     [[{ name: 'no tickers' }]],
     [[{ tickers: ['SPY'], accounts: { Taxable: '1' } }]],
+    [[{ tickers: ['SPY'], name: {} }]],
     [[{ tickers: ['SPY'], currentHoldings: { Taxable: null } }]],
   ])('rejects scenarios %j', scenarios => {
     expect(() => importPlan(plan(good, scenarios))).toThrow('Plan scenarios');
