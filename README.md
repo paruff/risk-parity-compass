@@ -46,8 +46,8 @@ npm run preview # preview the build on http://localhost:4173/risk-parity-compass
 ## Using it
 
 1. **Assets** — enter tickers (comma-separated), pick a volatility lookback, set a rebalance threshold
-2. **Accounts** — enter Taxable, Traditional IRA/401k and Roth IRA balances, plus current share counts
-3. **See what you own** — the Holdings tab values your shares as you type them, before any analysis
+2. **Holdings** — enter the shares and cash you own in each account. The app works out what each account is worth from them; type a balance only for an account with no shares or cash
+3. **See what you own** — values follow as you type, before any analysis. A holding with no price counts as $0, and the total says so
 4. **Run Analysis** — computes targets and generates trades
 5. **Retirement** — enter spend, horizon, inflation, birth year and any Social Security or pension income, then run the projection
 

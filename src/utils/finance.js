@@ -344,21 +344,39 @@ function oldestQuote(tickers = [], quotes = {}) {
   return { asOf, tickers: oldest, mixed: oldest.length < dated.length };
 }
 
-// Share-entry sanity check (#64). Weights are of the stated balance (total when none is stated);
-// warns when invested + cash is more than `tolerance` of the balance away, e.g. a 100 vs 1000 typo.
-function validateAccount(held = {}, prices = {}, balance = 0, tolerance = 0.05) {
-  const { invested, cash } = holdingsValue(held, prices);
-  const base = balance > 0 ? balance : invested + cash;
-  const positions = Object.entries(held)
-    .filter(([t, n]) => t !== CASH && n > 0 && prices[t])
-    .map(([ticker, n]) => ({
-      ticker,
-      value: n * prices[ticker],
-      weight: (n * prices[ticker]) / base,
-    }));
-  const gap = balance - invested - cash;
-  const gapPct = balance > 0 ? Math.abs(gap) / balance : 0;
-  return { positions, gap, gapPct, warn: invested + cash > 0 && balance > 0 && gapPct > tolerance };
+// What a new visitor starts with, so Run Analysis works before anything is entered.
+const EXAMPLE_BALANCES = {
+  Taxable: 50000,
+  'Traditional IRA / 401k': 30000,
+  'Roth IRA': 20000,
+};
+const isExample = typed => ACCOUNT_TYPES.every(a => typed[a] === EXAMPLE_BALANCES[a]);
+
+// What each account is worth: shares x price + cash when it holds any, otherwise its typed balance.
+// Returns { [account]: { balance, source, missing } } for all three accounts, with source 'shares',
+// 'typed', 'example' or 'empty', and missing the held tickers with no price (counted as 0).
+// The example balances count as 0 once shares or cash are entered in any account.
+function accountBalances(currentHoldings = {}, typedBalances = {}, prices = {}) {
+  const entered = a => Object.values(currentHoldings[a] ?? {}).some(n => n > 0);
+  const example = isExample(typedBalances);
+  const typedApply = !example || !ACCOUNT_TYPES.some(entered);
+  const valueOf = a => {
+    if (entered(a)) {
+      const held = currentHoldings[a];
+      const { invested, cash } = holdingsValue(held, prices);
+      return {
+        balance: invested + cash,
+        source: 'shares',
+        missing: unpricedHoldings({ [a]: held }, prices),
+      };
+    }
+    const typed = typedBalances[a];
+    if (!typedApply || !Number.isFinite(typed) || typed <= 0) {
+      return { balance: 0, source: 'empty', missing: [] };
+    }
+    return { balance: typed, source: example ? 'example' : 'typed', missing: [] };
+  };
+  return Object.fromEntries(ACCOUNT_TYPES.map(a => [a, valueOf(a)]));
 }
 
 // Portfolio-wide weight of each position (cash in the denominator) vs target; warns past `threshold`.
@@ -880,7 +898,9 @@ export {
   heldTickers,
   unpricedHoldings,
   oldestQuote,
-  validateAccount,
+  EXAMPLE_BALANCES,
+  isExample,
+  accountBalances,
   positionDrift,
   cashAfterTrades,
   COMMON_ETFS,

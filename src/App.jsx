@@ -1,6 +1,7 @@
 import ErrorBoundary from './components/ErrorBoundary';
 import { proxyReturns, rollingForPlan } from './utils/longRun';
 import Tooltip from './components/Tooltip';
+import AccountBalances, { ExcludesNote } from './components/AccountBalances';
 import PriceDate from './components/PriceDate';
 
 function useMediaQuery(query) {
@@ -13,9 +14,12 @@ function useMediaQuery(query) {
   }, [query]);
   return matches;
 }
-import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import {
   ACCOUNT_TYPES,
+  EXAMPLE_BALANCES,
+  accountBalances,
+  isExample,
   CASH,
   LOOKBACK_OPTIONS,
   fetchQuote,
@@ -67,11 +71,9 @@ import { C } from './tokens';
 
 const DEFAULT_TICKERS = ['SPY', 'TLT', 'GLD', 'VNQ', 'EEM'];
 
-const DEFAULT_ACCOUNTS = {
-  Taxable: 50000,
-  'Traditional IRA / 401k': 30000,
-  'Roth IRA': 20000,
-};
+const amounts = balances =>
+  Object.fromEntries(Object.entries(balances).map(([a, b]) => [a, b.balance]));
+const sum = byAccount => Object.values(byAccount).reduce((a, b) => a + b, 0);
 
 // Typed prices above 0, for tickers whose own quote is stale.
 const activeOverrides = (typed, stale) =>
@@ -88,8 +90,8 @@ export default function App() {
   const [lookback, setLookback] = useState('1y');
   const [threshold, setThreshold] = useState(0.05);
 
-  // ── Account balances
-  const [accounts, setAccounts] = useState(DEFAULT_ACCOUNTS);
+  // ── Typed balances, used only for accounts with no shares or cash (see accountBalances)
+  const [accounts, setAccounts] = useState(EXAMPLE_BALANCES);
 
   // ── Current holdings: { "Taxable": { SPY: shares } }
   const [currentHoldings, setCurrentHoldings] = useState(() => {
@@ -156,13 +158,14 @@ export default function App() {
   });
   const [retirementResults, setRetirementResults] = useState(null);
   const [retirementCalculating, setRetirementCalculating] = useState(false);
-  // Kept with each projection, to tell when what is on screen no longer matches it.
-  const retirementInputs = JSON.stringify({ retirement, accounts });
 
   // ── Load persisted state
   useEffect(() => {
     const saved = loadState();
-    if (!saved) return;
+    if (!saved) {
+      setPrefs(p => ({ ...p, sharesNoticeSeen: true })); // nothing to explain to a new visitor
+      return;
+    }
     if (saved.tickers) {
       setTickers(saved.tickers);
       setTickerInput(saved.tickers.join(', '));
@@ -211,13 +214,25 @@ export default function App() {
     learning,
   ]);
 
-  const totalValue = Object.values(accounts).reduce((a, b) => a + (b || 0), 0);
-  const canRun = tickers.length > 0 && totalValue > 0;
+  // Which accounts use a typed balance, and how much; needs no prices to know.
+  const sources = Object.values(accountBalances(currentHoldings, accounts));
+  const typedInUse = JSON.stringify(
+    sources.map(b => (b.source === 'shares' ? b.source : b.balance))
+  );
+  const hasMoney = sources.some(b => b.source !== 'empty');
+  const canRun = tickers.length > 0 && hasMoney;
   // Only inputs that feed Run Analysis; retirement inputs are applied by Calculate.
   const signatureWith = useCallback(
     (overrides, list = tickers) =>
-      JSON.stringify({ tickers: list, lookback, threshold, accounts, currentHoldings, overrides }),
-    [tickers, lookback, threshold, accounts, currentHoldings]
+      JSON.stringify({
+        tickers: list,
+        lookback,
+        threshold,
+        typedInUse,
+        currentHoldings,
+        overrides,
+      }),
+    [tickers, lookback, threshold, typedInUse, currentHoldings]
   );
   // A typed price counts only while its box is on screen, which is while the quote is stale.
   const overrides = activeOverrides(priceOverrides, staleQuotes);
@@ -258,16 +273,7 @@ export default function App() {
     return () => clearInterval(t);
   }, [retryCountdown]);
 
-  // ── Trade preview without re-running analysis
-  const estimatedTrades = useMemo(
-    () => generateTrades(currentHoldings, targetAllocation, prices, totalValue, threshold),
-    [currentHoldings, targetAllocation, prices, totalValue, threshold]
-  );
-
-  // ── Compute current weights from holdings
-  const currentValueByTicker = valueByTicker(currentHoldings, prices);
-
-  // Prices for showing values only: typed override, analysis, then loaded.
+  // Prices for everything on screen: typed override, analysis, then loaded.
   const displayPrices = {};
   const pricedTickers = pricedKey.split(',').filter(Boolean);
   for (const t of pricedTickers) {
@@ -276,6 +282,32 @@ export default function App() {
   }
   const noPrice = unpricedHoldings(currentHoldings, displayPrices);
   const pricesLoading = noPrice.some(t => tickerStatus[t] !== 'error');
+
+  // ── What each account is worth. Everything below and every tab uses these, not the typed figures.
+  const balances = accountBalances(currentHoldings, accounts, displayPrices);
+  const accountValues = amounts(balances);
+  const totalValue = sum(accountValues);
+  const currentValueByTicker = valueByTicker(currentHoldings, displayPrices);
+  // Kept with each projection, to tell when what is on screen no longer matches it.
+  const retirementInputs = JSON.stringify({ retirement, accountValues });
+  // Plans saved before balances came from shares can hold a typed figure that says otherwise.
+  const showSharesNotice =
+    !prefs.sharesNoticeSeen &&
+    !pricesLoading &&
+    ACCOUNT_TYPES.some(
+      a =>
+        balances[a].source === 'shares' && Math.abs((accounts[a] ?? 0) - balances[a].balance) >= 1
+    );
+
+  // ── Trade preview without re-running analysis: last targets, today's balances
+  const previewPrices = { ...prices, ...displayPrices };
+  const estimatedTrades = generateTrades(
+    currentHoldings,
+    taxLocationWaterfall(targetWeights, previewPrices, accountValues, totalValue),
+    previewPrices,
+    totalValue,
+    threshold
+  );
   // Cash left per account after the trades, only for accounts where cash was entered.
   const cashLeft = Object.fromEntries(
     Object.entries(cashAfterTrades(currentHoldings, trades)).filter(
@@ -322,18 +354,23 @@ export default function App() {
           if (!list.includes(r.ticker)) continue;
           newVols[r.ticker] = annualizedVol(r.closes);
         }
+        // An unlisted holding whose fetch just failed keeps the price already on screen.
+        for (const t of others) {
+          if (!newPrices[t] && loadedQuotes[t]) newPrices[t] = loadedQuotes[t].price;
+        }
+
+        // Balances from the prices just fetched, not from what was on screen.
+        const values = amounts(accountBalances(currentHoldings, accounts, newPrices));
+        const total = sum(values);
+        if (!(total > 0)) {
+          throw new Error('Nothing you hold has a price, so your accounts are worth $0 here.');
+        }
 
         const newCloses = alignCloses(results.filter(r => list.includes(r.ticker)));
         const corr = correlationMatrix(newCloses);
         const weights = ercWeights(newVols, corr);
-        const allocation = taxLocationWaterfall(weights, newPrices, accounts, totalValue);
-        const newTrades = generateTrades(
-          currentHoldings,
-          allocation,
-          newPrices,
-          totalValue,
-          threshold
-        );
+        const allocation = taxLocationWaterfall(weights, newPrices, values, total);
+        const newTrades = generateTrades(currentHoldings, allocation, newPrices, total, threshold);
 
         // Phase 3: correlation, risk contribution, performance simulation
         const rc = riskContribution(weights, newVols, corr);
@@ -365,7 +402,7 @@ export default function App() {
       lookback,
       accounts,
       currentHoldings,
-      totalValue,
+      loadedQuotes,
       threshold,
       signatureWith,
       priceOverrides,
@@ -417,10 +454,10 @@ export default function App() {
       const RMD_ACCOUNT_TYPES = ['Traditional IRA / 401k'];
       const rmdTable = {};
       for (const acct of RMD_ACCOUNT_TYPES) {
-        if (accounts[acct] != null) {
+        if (accountValues[acct] != null) {
           rmdTable[acct] = {};
           for (let age = 73; age <= 90; age++) {
-            rmdTable[acct][age] = requiredMinimumDistribution(age, accounts[acct] ?? 0, {
+            rmdTable[acct][age] = requiredMinimumDistribution(age, accountValues[acct], {
               birthYear: retirement.birthYear,
             });
           }
@@ -511,7 +548,7 @@ export default function App() {
     targetWeights,
     vols,
     corrMatrix,
-    accounts,
+    accountValues,
     totalValue,
     retirement,
     retirementInputs,
@@ -524,12 +561,16 @@ export default function App() {
     const next = Object.keys(template.allocations);
     setTickers(next);
     setTickerInput(next.join(', '));
-    if (totalValue > 0) runAnalysis({ list: next, showTab: 'portfolios' });
+    if (hasMoney) runAnalysis({ list: next, showTab: 'portfolios' });
   };
 
   // ── UI helpers
   const updateAccount = (name, val) => {
-    setAccounts(prev => ({ ...prev, [name]: parseFloat(val) || 0 }));
+    // Editing one example figure leaves all three behind, so the others cannot pass as typed.
+    setAccounts(prev => ({
+      ...(isExample(prev) ? Object.fromEntries(ACCOUNT_TYPES.map(a => [a, 0])) : prev),
+      [name]: parseFloat(val) || 0,
+    }));
   };
 
   const updateHolding = (acct, ticker, val) => {
@@ -573,6 +614,7 @@ export default function App() {
       lookback,
       threshold,
       accounts,
+      accountValues,
       currentHoldings,
       prices,
       vols,
@@ -930,10 +972,14 @@ export default function App() {
             marginLeft: 'auto',
             fontSize: 14,
             color: C.onSurfaceMuted,
-            whiteSpace: 'nowrap',
+            whiteSpace: isMobile ? 'normal' : 'nowrap',
           }}
         >
-          Total: <span style={{ color: C.onSurface, fontWeight: 600 }}>{fmt.usd(totalValue)}</span>
+          Total:{' '}
+          <span data-testid="total-value" style={{ color: C.onSurface, fontWeight: 600 }}>
+            {pricesLoading ? 'Loading prices…' : fmt.usd(totalValue)}
+          </span>
+          {!pricesLoading && <ExcludesNote tickers={noPrice} names={false} />}
         </div>
       </header>
 
@@ -1049,7 +1095,7 @@ export default function App() {
                   <span>1% (active)</span>
                   <span>20% (lazy)</span>
                 </div>
-                {Object.keys(prices).length > 0 && (
+                {Object.keys(prices).length > 0 && !pricesLoading && (
                   <div style={{ fontSize: 13, color: C.onSurfaceMuted, marginTop: 8 }}>
                     {estimatedTrades.length > 0
                       ? `~${estimatedTrades.length} trades if run now`
@@ -1060,26 +1106,13 @@ export default function App() {
             )}
           </div>
 
-          {/* Account Balances */}
-          <div style={S.section}>
-            <div style={S.sectionTitle}>Account Balances</div>
-            {ACCOUNT_TYPES.map(acct => (
-              <div key={acct} style={{ marginBottom: 10 }}>
-                <label style={S.label} htmlFor={`acct-${acct}`}>
-                  {acct}
-                </label>
-                <input
-                  id={`acct-${acct}`}
-                  type="number"
-                  min={0}
-                  className="sd-input"
-                  style={S.input}
-                  value={accounts[acct] ?? ''}
-                  onChange={e => updateAccount(acct, e.target.value)}
-                />
-              </div>
-            ))}
-          </div>
+          <AccountBalances
+            S={S}
+            accounts={accounts}
+            balances={balances}
+            pricesLoading={pricesLoading}
+            updateAccount={updateAccount}
+          />
 
           {/* Run button */}
           <button
@@ -1242,6 +1275,21 @@ export default function App() {
 
         {/* MAIN CONTENT */}
         <main style={isMobile ? { ...S.main, paddingBottom: 96 } : S.main}>
+          {showSharesNotice && (
+            <div style={S.staleBanner} role="status" className="sd-noprint">
+              <span>
+                Account values now come from your shares. A balance you typed is used only for an
+                account with no shares or cash.
+              </span>
+              <button
+                type="button"
+                style={{ ...S.btn, width: 'auto', padding: '10px 16px' }}
+                onClick={() => setPrefs(p => ({ ...p, sharesNoticeSeen: true }))}
+              >
+                Got it
+              </button>
+            </div>
+          )}
           {isStale && (
             <div style={S.staleBanner} role="status">
               <span>Inputs changed since the last analysis.</span>
@@ -1320,7 +1368,7 @@ export default function App() {
           {tab === 'holdings' && (
             <HoldingsTab
               S={S}
-              accounts={accounts}
+              balances={balances}
               currentHoldings={currentHoldings}
               handlePaste={handlePaste}
               noPrice={noPrice}
@@ -1328,7 +1376,6 @@ export default function App() {
               pricesLoading={pricesLoading}
               targetWeights={targetWeights}
               tickers={tickers}
-              totalValue={totalValue}
               updateHolding={updateHolding}
             />
           )}
@@ -1378,9 +1425,11 @@ export default function App() {
           {tab === 'retirement' && (
             <RetirementTab
               S={S}
-              accounts={accounts}
+              accounts={accountValues}
               analysisState={analysisState}
               calculateRetirement={calculateRetirement}
+              noPrice={noPrice}
+              pricesLoading={pricesLoading}
               retirement={retirement}
               retirementCalculating={retirementCalculating}
               retirementResults={retirementResults}
@@ -1404,7 +1453,7 @@ export default function App() {
                   S={S}
                   analysisState={analysisState}
                   targetWeights={targetWeights}
-                  totalValue={totalValue}
+                  totalValue={pricesLoading ? 0 : totalValue}
                   retirement={retirement}
                   selectedTemplateId={selectedTemplateId}
                   setSelectedTemplateId={setSelectedTemplateId}

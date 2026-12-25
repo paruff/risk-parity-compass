@@ -5,38 +5,15 @@ import {
   fmt,
   holdingsValue,
   positionDrift,
-  validateAccount,
   valueByTicker,
 } from '../utils/finance';
 import { C } from '../tokens';
+import { BalanceLine } from '../components/AccountBalances';
 import ErrorBoundary from '../components/ErrorBoundary';
-
-// Invested + cash against the account balance; warns when the gap exceeds 5% (typo or stale count).
-function AccountReconcile({ invested, cash, gap, warn }) {
-  if (invested + cash === 0) return null;
-  return (
-    <div
-      role={warn ? 'alert' : undefined}
-      style={{ fontSize: 13, color: warn ? C.warning : C.onSurfaceMuted, marginTop: 3 }}
-    >
-      {warn && '⚠ Check your share counts: '}
-      Invested {fmt.usd(invested)} + cash {fmt.usd(cash)}
-      {Math.abs(gap) >= 1 && (
-        <>
-          {' '}
-          ·{' '}
-          {gap > 0
-            ? `${fmt.usd(gap)} of the balance not entered`
-            : `${fmt.usd(-gap)} over the balance`}
-        </>
-      )}
-    </div>
-  );
-}
 
 export default function HoldingsTab({
   S,
-  accounts,
+  balances,
   currentHoldings,
   handlePaste,
   noPrice,
@@ -44,22 +21,15 @@ export default function HoldingsTab({
   pricesLoading,
   targetWeights,
   tickers,
-  totalValue,
   updateHolding,
 }) {
   const [edited, setEdited] = useState(() => new Set()); // 'account|ticker' typed this visit
   const [pasted, setPasted] = useState(null); // { rows, skipped } of the last paste
   const values = valueByTicker(currentHoldings, prices);
-  const valueByAcct = Object.fromEntries(
-    ACCOUNT_TYPES.map(acct => [acct, holdingsValue(currentHoldings[acct], prices)])
+  const totalCash = ACCOUNT_TYPES.reduce(
+    (sum, acct) => sum + holdingsValue(currentHoldings[acct]).cash,
+    0
   );
-  const checkByAcct = Object.fromEntries(
-    ACCOUNT_TYPES.map(acct => [
-      acct,
-      validateAccount(currentHoldings[acct], prices, accounts[acct] ?? 0),
-    ])
-  );
-  const totalCash = ACCOUNT_TYPES.reduce((sum, acct) => sum + valueByAcct[acct].cash, 0);
   // No targets exist until an analysis has run; without them show weights only, never a 0% target.
   const hasTargets = Object.keys(targetWeights ?? {}).length > 0;
   const drift = positionDrift(values, totalCash, targetWeights);
@@ -98,8 +68,8 @@ export default function HoldingsTab({
         {shares > 0 && prices[ticker] && (
           <div style={{ fontSize: 13, color: C.onSurfaceMuted, marginTop: 3 }}>
             ≈ {fmt.usd(shares * prices[ticker])}
-            {(accounts[acct] ?? 0) > 0 &&
-              ` · ${fmt.pct(checkByAcct[acct].positions.find(p => p.ticker === ticker)?.weight ?? 0)} of balance`}
+            {!pricesLoading &&
+              ` · ${fmt.pct((shares * prices[ticker]) / balances[acct].balance)} of balance`}
           </div>
         )}
         {shares > 0 && !prices[ticker] && !pricesLoading && (
@@ -151,7 +121,7 @@ export default function HoldingsTab({
           <div key={acct} style={S.card}>
             <div style={{ ...S.cardTitle, marginBottom: 6 }}>{acct}</div>
             <div style={{ fontSize: 13, color: C.onSurfaceMuted, marginBottom: 12 }}>
-              Balance: {fmt.usd(accounts[acct] ?? 0)}
+              <BalanceLine value={balances[acct]} pricesLoading={pricesLoading} />
             </div>
             <div className="sd-holdings-grid">{tickers.map(ticker => shareBox(acct, ticker))}</div>
             {others(acct).length > 0 && (
@@ -179,11 +149,6 @@ export default function HoldingsTab({
                 value={currentHoldings[acct]?.[CASH] ?? ''}
                 placeholder="0"
                 onChange={e => updateHolding(acct, CASH, e.target.value)}
-              />
-              <AccountReconcile
-                {...valueByAcct[acct]}
-                gap={checkByAcct[acct].gap}
-                warn={checkByAcct[acct].warn}
               />
             </div>
           </div>
@@ -237,8 +202,7 @@ export default function HoldingsTab({
             </div>
             <div style={{ marginTop: 10, color: C.onSurfaceMuted, fontSize: 13 }}>
               Total tracked (incl. cash):{' '}
-              <strong style={{ color: C.onSurface }}>{fmt.usd(tracked)}</strong> vs account total:{' '}
-              <strong style={{ color: C.onSurface }}>{fmt.usd(totalValue)}</strong>
+              <strong style={{ color: C.onSurface }}>{fmt.usd(tracked)}</strong>
             </div>
             {noPrice.length > 0 && (
               <div style={{ marginTop: 4, color: C.onSurfaceMuted, fontSize: 13 }}>

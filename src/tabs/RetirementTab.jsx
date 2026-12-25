@@ -1,6 +1,7 @@
 import { ACCOUNT_TYPES, fmt } from '../utils/finance';
 import { C } from '../tokens';
 import DrawdownBacktestChart from '../components/DrawdownBacktestChart';
+import { ExcludesNote } from '../components/AccountBalances';
 import ErrorBoundary from '../components/ErrorBoundary';
 import FanChart from '../components/FanChart';
 import {
@@ -14,6 +15,8 @@ export default function RetirementTab({
   accounts,
   analysisState,
   calculateRetirement,
+  noPrice,
+  pricesLoading,
   retirement,
   retirementCalculating,
   retirementResults,
@@ -318,10 +321,10 @@ export default function RetirementTab({
                   width: 'auto',
                   padding: '12px 16px',
                   marginTop: 12,
-                  ...(retirementCalculating ? S.btnDisabled : {}),
+                  ...(retirementCalculating || pricesLoading ? S.btnDisabled : {}),
                 }}
                 onClick={calculateRetirement}
-                disabled={retirementCalculating}
+                disabled={retirementCalculating || pricesLoading}
               >
                 {retirementCalculating ? '⏳ Calculating…' : '▶ Calculate'}
               </button>
@@ -335,6 +338,7 @@ export default function RetirementTab({
                     Inputs changed since this projection. Click Calculate to update it.
                   </div>
                 )}
+                {!pricesLoading && <ExcludesNote tickers={noPrice} />}
                 <div
                   role="status"
                   data-testid="history-windows"

@@ -48,6 +48,7 @@ Moved to [`prd.md`](prd.md). Section numbers here are kept because other files c
 9. **Template allocations sum to 1** (±1e-6) or validation throws; they are never adjusted to fit. Each has a `source` (URL or named author) and `lastReviewed`; only allocations the source publishes may be labelled as that source's.
 10. **Diversification warnings:** average pairwise correlation > 0.6, fewer than 4 macro classes, or any pair > 0.9.
 11. **Comparison sign convention:** difference = template − current (positive = template has more).
+12. **Account balance:** `Σ shares × price + cash` when the account holds any shares or cash; otherwise the typed balance. Held tickers with no price count as 0 and are always listed beside the total.
 
 ## 4. Testing requirements
 
