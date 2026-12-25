@@ -6,7 +6,7 @@ This repo has already shipped ten Critical arithmetic defects behind green CI (`
 
 ## How to review
 
-1. Read the PR description and the linked issue/spec section (`docs/spec.md`, `docs/plan.md`).
+1. Read the PR description and the linked issue, its `docs/changes/` folder if it has one, and the contracts in `docs/spec.md`.
 2. `git diff main...HEAD`; read every changed line, not just the summary.
 3. Run the gates (all with `env -u NODE_OPTIONS`): `npm test`, `npm run lint`, `npm run format`, `npm run build`, `npm run test:e2e`.
 4. For any finance change, **execute the function** with realistic inputs and compare to a hand/closed-form value. Record the command and output in the finding.
@@ -60,7 +60,8 @@ This is a client-only app with no accounts, but it handles financial data and un
 - [ ] **Mocks are realistic.** Yahoo mocks carry timestamps and enough points (≥ 600 monthly for a 30-year horizon); a mock that cannot satisfy the code path is a test bug.
 - [ ] **E2E asserts values.** Metric cells match `/^\d+(\.\d+)?%$/`; zero `NaN`; error banner absent. Ambiguous selectors (`has-text("Calculate")` also matches "Recalculate") are a defect.
 - [ ] **Spec conformance.** Behaviour matches `docs/spec.md` §3 contracts; a deliberate deviation is recorded in the spec.
-- [ ] **Docs match code.** README, `Known Limitations.md`, `docs/plan.md` status, and test counts quoted anywhere.
+- [ ] **Change folder.** The diff matches the accepted `spec.md` and `plan.md`. If there is no folder, the change really does leave `docs/prd.md` and `docs/spec.md` contracts alone.
+- [ ] **Docs match code.** README, `Known Limitations.md`, `docs/prd.md`, and test counts quoted anywhere.
 
 ## 4. Design and accessibility
 
@@ -73,7 +74,7 @@ This is a client-only app with no accounts, but it handles financial data and un
 
 ## 5. Process
 
-- [ ] One milestone per PR, < 400 changed lines (excluding lockfile and formatter churn); Conventional Commit messages.
+- [ ] One issue per PR, < 400 changed lines (excluding lockfile and formatter churn); Conventional Commit messages.
 - [ ] Linked issue; `Closes #n` only when the issue's exit criteria are all met.
 - [ ] CI green on the **latest** commit, not an earlier one.
 - [ ] Agents do not merge.

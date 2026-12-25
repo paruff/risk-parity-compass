@@ -4,7 +4,7 @@ Risk parity rebalancing and retirement drawdown planning. React 18 + Vite SPA on
 
 ## Read first
 
-`docs/intent.md` (why) → `docs/spec.md` (contracts) → `docs/plan.md` (milestones ↔ GitHub issues, current state) → `REVIEW.md` (PR checklist) → `DESIGN.md` (UI tokens, normative before any UI change). Long-form history lives in `docs/superpowers/` (historical; may use the old name).
+`docs/vision.md` (why, outcomes) → `docs/prd.md` (requirements) → `docs/roadmap.md` (order) → `docs/spec.md` (contracts) → the issue and its `docs/changes/<issue>-<name>/` folder → `REVIEW.md` (PR checklist) → `DESIGN.md` (UI tokens, normative before any UI change). Long-form history lives in `docs/superpowers/` (historical; may use the old name).
 
 ## Commands
 
@@ -32,12 +32,13 @@ Every node subprocess needs `env -u NODE_OPTIONS <cmd>` (the shim is broken).
 
 ## Workflow
 
-- One milestone or issue = one branch = one PR (< 400 changed lines). **Agents never merge.**
-- Docs before code: a plan in `docs/superpowers/plans/` first. Update `docs/plan.md` when an issue or PR changes state.
+- One issue = one branch = one PR (< 400 changed lines). **Agents never merge.**
+- Docs before code: a change that adds or alters a requirement (`docs/prd.md`) or contract (`docs/spec.md`) needs an accepted `intent.md`, then `spec.md`, then `plan.md` in `docs/changes/<issue>-<name>/`. Anything else needs only an issue. Only the owner accepts; never mark a file Accepted on your own.
+- Status lives in GitHub issues and milestones. Never record it in the docs.
 - Conventional Commits (commitlint via Lefthook). Prettier reformats on commit.
 - Gates: test, lint, format, build, test:e2e, Lighthouse CI (perf ≥ 0.9, a11y ≥ 0.95, best-practices ≥ 0.9, SEO ≥ 0.9). A11y is 0.95 not 1.0 (gradient button contrast, see `DESIGN.md`).
 - Stale `vite preview` on 4173 silently serves an old build; check the port. Lighthouse locally needs `CHROME_PATH`.
 
 ## Current state
 
-M1–M7 shipped (M7 expert-review remediation, #37, closed). Open caveats are in `Known Limitations.md`. See `docs/plan.md`.
+See the [open milestones](https://github.com/paruff/risk-parity-compass/milestones) and `docs/roadmap.md`. Open caveats are in `Known Limitations.md`.
