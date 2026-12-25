@@ -379,6 +379,11 @@ function accountBalances(currentHoldings = {}, typedBalances = {}, prices = {}) 
   return Object.fromEntries(ACCOUNT_TYPES.map(a => [a, valueOf(a)]));
 }
 
+// Whether an account's value moved enough to ask about: more than `tolerance` from what it was.
+function valueJump(before, after, tolerance = 0.2) {
+  return before > 0 && Math.abs(after - before) > tolerance * before;
+}
+
 // Portfolio-wide weight of each position (cash in the denominator) vs target; warns past `threshold`.
 function positionDrift(valueByTicker = {}, cash = 0, targetWeights = {}, threshold = 0.1) {
   const total = Object.values(valueByTicker).reduce((a, b) => a + b, 0) + cash;
@@ -901,6 +906,7 @@ export {
   EXAMPLE_BALANCES,
   isExample,
   accountBalances,
+  valueJump,
   positionDrift,
   cashAfterTrades,
   COMMON_ETFS,
