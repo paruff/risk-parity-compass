@@ -8,6 +8,8 @@ const SCENARIOS_KEY = `${PREFIX}scenarios`;
 // Pre-rename keys (product was "Shannon's Demon"); read once, never written.
 const LEGACY_STATE_KEYS = ['shannonsdemon_v2', 'shannonsdemon_v1'];
 const LEGACY_SCENARIOS_KEYS = ['shannonsdemon_scenarios_v2', 'shannonsdemon_scenarios_v1'];
+// The saved text as it was before a repair: { parts, state, scenarios, dismissed }.
+const DAMAGED_KEY = `${PREFIX}damaged`;
 const LEGACY_PRICECACHE_KEY = 'shannonsdemon_pricecache_v1';
 const SCHEMA_VERSION = 2;
 const APP_ID = 'risk-parity-compass';
@@ -15,14 +17,23 @@ const LEGACY_APP_ID = 'shannonsdemon';
 const BACKUP_DAYS = 30;
 const SIZE_WARN_BYTES = 4 * 1024 * 1024; // localStorage is ~5MB
 
-function read(key) {
+function readText(key) {
   try {
-    const raw = localStorage.getItem(key);
-    return raw ? JSON.parse(raw) : null;
+    return localStorage.getItem(key);
   } catch {
     return null;
   }
 }
+
+function parse(text) {
+  try {
+    return text ? JSON.parse(text) : null;
+  } catch {
+    return null;
+  }
+}
+
+const read = key => parse(readText(key));
 
 function write(key, value) {
   try {
@@ -35,8 +46,8 @@ function write(key, value) {
 
 export function loadState() {
   const current = read(STORAGE_KEY);
-  if (current) return current;
-  const legacy = LEGACY_STATE_KEYS.map(read).find(v => v && typeof v === 'object');
+  if (isObject(current)) return current;
+  const legacy = LEGACY_STATE_KEYS.map(read).find(isObject);
   if (!legacy) return null;
   const migrated = { ...legacy, schemaVersion: SCHEMA_VERSION };
   write(STORAGE_KEY, migrated); // legacy key left in place as a backup
@@ -74,6 +85,10 @@ const isObject = v => typeof v === 'object' && v !== null && !Array.isArray(v);
 const isText = v => typeof v === 'string';
 const amounts = v => isObject(v) && Object.values(v).every(Number.isFinite);
 const RETIREMENT_TEXT = ['guardrail', 'driftMode', 'sequenceStrategy'];
+const isRetirementInput = (x, key) =>
+  RETIREMENT_TEXT.includes(key)
+    ? isText(x)
+    : Number.isFinite(x) || (key === 'expectedReturn' && x === null);
 
 // What each saved field must look like. A field may be missing: older plans have fewer.
 const PLAN_FIELDS = {
@@ -82,18 +97,15 @@ const PLAN_FIELDS = {
   threshold: v => Number.isFinite(v) && v > 0 && v <= 1,
   accounts: amounts,
   currentHoldings: v => isObject(v) && Object.values(v).every(amounts),
-  retirement: v =>
-    isObject(v) &&
-    Object.entries(v).every(([key, x]) =>
-      RETIREMENT_TEXT.includes(key)
-        ? isText(x)
-        : Number.isFinite(x) || (key === 'expectedReturn' && x === null)
-    ),
+  retirement: v => isObject(v) && Object.entries(v).every(([key, x]) => isRetirementInput(x, key)),
   prefs: v => isObject(v) && (v.fontScale === undefined || Number.isFinite(v.fontScale)),
-  learning: v => isObject(v) && (v.modules == null || isObject(v.modules)),
+  learning: v =>
+    isObject(v) &&
+    (v.modules == null || (isObject(v.modules) && Object.values(v.modules).every(isObject))),
   selectedTemplateId: v => v === null || isText(v),
   extraTemplateIds: v => Array.isArray(v) && v.every(isText),
   comparisonMode: v => typeof v === 'boolean',
+  lastBackupAt: v => v === null || Number.isFinite(v),
 };
 const invalidField = saved =>
   Object.keys(PLAN_FIELDS).find(k => saved[k] !== undefined && !PLAN_FIELDS[k](saved[k]));
@@ -113,6 +125,113 @@ export function cleanManualPrices(value) {
   );
 }
 
+const isScenario = x =>
+  isObject(x) && x.tickers && (x.name === undefined || isText(x.name)) && !invalidField(x);
+
+// What can be kept of a field that fails its check; any other field falls back to its default.
+const only = (v, ok) =>
+  isObject(v) ? Object.fromEntries(Object.entries(v).filter(([k, x]) => ok(x, k))) : undefined;
+const finite = v => only(v, x => Number.isFinite(x));
+const SALVAGE = {
+  tickers: v => (Array.isArray(v) && v.some(isText) ? v.filter(isText) : undefined),
+  accounts: finite,
+  currentHoldings: v =>
+    isObject(v)
+      ? Object.fromEntries(Object.entries(only(v, isObject)).map(([a, held]) => [a, finite(held)]))
+      : undefined,
+  retirement: v => only(v, isRetirementInput),
+  prefs: v => only(v, (x, key) => key !== 'fontScale' || Number.isFinite(x)),
+  learning: v => (isObject(v) ? { ...v, modules: only(v.modules, isObject) ?? {} } : undefined),
+};
+const PART_NAMES = {
+  tickers: 'ticker list',
+  lookback: 'look-back period',
+  threshold: 'rebalance threshold',
+  accounts: 'typed balances',
+  currentHoldings: 'holdings',
+  manualPrices: 'typed prices',
+  retirement: 'retirement inputs',
+  prefs: 'display settings',
+  learning: 'learning progress',
+  selectedTemplateId: 'portfolio choices',
+  extraTemplateIds: 'portfolio choices',
+  comparisonMode: 'portfolio choices',
+  lastBackupAt: 'last backup date',
+};
+
+// Repairs the fields that fail their check. `bad` names them.
+function repair(saved) {
+  const fields = { ...saved };
+  const bad = Object.keys(PLAN_FIELDS).filter(
+    k => fields[k] !== undefined && !PLAN_FIELDS[k](fields[k])
+  );
+  for (const k of bad) {
+    const kept = SALVAGE[k]?.(fields[k]);
+    if (kept === undefined) delete fields[k];
+    else fields[k] = kept;
+  }
+  if (fields.manualPrices !== undefined) {
+    const prices = cleanManualPrices(fields.manualPrices);
+    const count = Object.keys(fields.manualPrices ?? {}).length;
+    if (!isObject(fields.manualPrices) || Object.keys(prices).length < count) {
+      bad.push('manualPrices');
+    }
+    fields.manualPrices = prices;
+  }
+  return { fields, bad };
+}
+
+const firstText = keys => keys.map(readText).find(Boolean) ?? null;
+
+// Everything saved in this browser, checked, for the app to start from. Damaged parts are repaired
+// or left out, and the original text is kept under DAMAGED_KEY before the app can save over it.
+// `damage` is reported until dismissed.
+export function loadSaved() {
+  const stateText = firstText([STORAGE_KEY, ...LEGACY_STATE_KEYS]);
+  const scenariosText = firstText([SCENARIOS_KEY, ...LEGACY_SCENARIOS_KEYS]);
+  const parts = [];
+
+  if (stateText && !isObject(parse(stateText))) parts.push('saved plan');
+  const { fields: state, bad } = repair(loadState());
+  parts.push(...bad.map(k => PART_NAMES[k]));
+
+  const found = loadScenarios();
+  const scenarios = found.map(x => (isObject(x) ? repair(x).fields : x)).filter(isScenario);
+  if (
+    (scenariosText && !Array.isArray(parse(scenariosText))) ||
+    !found.every(x => isScenario(x) && repair(x).bad.length === 0)
+  ) {
+    parts.push('saved scenarios');
+  }
+
+  if (parts.length === 0) {
+    const kept = read(DAMAGED_KEY);
+    const pending = isObject(kept) && !kept.dismissed && Array.isArray(kept.parts);
+    return { state, scenarios, damage: pending ? kept : null };
+  }
+  const damage = { parts: [...new Set(parts)], state: stateText, scenarios: scenariosText };
+  write(DAMAGED_KEY, damage);
+  return { state, scenarios, damage };
+}
+
+export function dismissDamage() {
+  const kept = read(DAMAGED_KEY);
+  if (isObject(kept)) write(DAMAGED_KEY, { ...kept, dismissed: true });
+}
+
+// The original data as a plan file, which can be imported once the damaged values are mended.
+export const damagedFile = ({ state, scenarios }) =>
+  JSON.stringify(
+    {
+      app: APP_ID,
+      schemaVersion: SCHEMA_VERSION,
+      state: parse(state) ?? state,
+      scenarios: parse(scenarios) ?? scenarios ?? [],
+    },
+    null,
+    2
+  );
+
 export function importPlan(json) {
   let doc;
   try {
@@ -131,10 +250,7 @@ export function importPlan(json) {
   const bad = invalidField(s);
   if (bad) throw new Error(`Plan ${bad} is not valid.`);
   const scenarios = doc.scenarios ?? [];
-  if (
-    !Array.isArray(scenarios) ||
-    scenarios.some(x => !isObject(x) || !x.tickers || invalidField(x))
-  ) {
+  if (!Array.isArray(scenarios) || !scenarios.every(isScenario)) {
     throw new Error('Plan scenarios are not valid.');
   }
   const state = { ...s, schemaVersion: SCHEMA_VERSION };

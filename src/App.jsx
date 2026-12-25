@@ -2,6 +2,7 @@ import ErrorBoundary from './components/ErrorBoundary';
 import { proxyReturns, rollingForPlan } from './utils/longRun';
 import Tooltip from './components/Tooltip';
 import AccountBalances, { ExcludesNote } from './components/AccountBalances';
+import DamageNotice from './components/DamageNotice';
 import JumpWarning from './components/JumpWarning';
 import PriceDate from './components/PriceDate';
 
@@ -60,20 +61,46 @@ import TradesTab from './tabs/TradesTab';
 import AnalysisTab from './tabs/AnalysisTab';
 import HoldingsTab from './tabs/HoldingsTab';
 import {
-  loadState,
+  loadSaved,
+  dismissDamage,
+  damagedFile,
   saveState,
-  loadScenarios,
   saveScenarios,
   exportPlan,
   importPlan,
   backupDue,
   getCachedQuote,
   cacheQuote,
-  cleanManualPrices,
 } from './utils/storage';
 import { C } from './tokens';
 
 const DEFAULT_TICKERS = ['SPY', 'TLT', 'GLD', 'VNQ', 'EEM'];
+
+const DEFAULT_RETIREMENT = {
+  monthlySpend: 4000,
+  inflationRate: 0.03,
+  horizonYears: 30,
+  socialSecurityMonthly: 0,
+  pensionMonthly: 0,
+  cashBufferMonths: 12,
+  guardrail: 'none',
+  driftMode: 'historical',
+  sequenceStrategy: 'taxable-first',
+  rothConversionAnnual: 0,
+  expectedReturn: null,
+  birthYear: 1960,
+  socialSecurityStartAge: 67,
+  pensionStartAge: 65,
+};
+
+const saveFile = (name, text) => {
+  const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  a.click();
+  URL.revokeObjectURL(url);
+};
 
 const amounts = balances =>
   Object.fromEntries(Object.entries(balances).map(([a, b]) => [a, b.balance]));
@@ -110,21 +137,24 @@ const activeOverrides = (typed, stale) =>
 // ─── MINI BAR CHART ───────────────────────────────────────────────────────────
 
 export default function App() {
+  // ── Saved data, read before the first render: the app saves its state as soon as it opens, so
+  // starting from defaults and loading afterwards would save the defaults over it.
+  const [{ state: saved, scenarios: savedScenarios, damage: savedDamage }] = useState(loadSaved);
+  const [damage, setDamage] = useState(savedDamage);
+
   // ── Config state
-  const [tickers, setTickers] = useState(DEFAULT_TICKERS);
-  const [tickerInput, setTickerInput] = useState(DEFAULT_TICKERS.join(', '));
-  const [lookback, setLookback] = useState('1y');
-  const [threshold, setThreshold] = useState(0.05);
+  const [tickers, setTickers] = useState(saved.tickers ?? DEFAULT_TICKERS);
+  const [tickerInput, setTickerInput] = useState(tickers.join(', '));
+  const [lookback, setLookback] = useState(saved.lookback ?? '1y');
+  const [threshold, setThreshold] = useState(saved.threshold ?? 0.05);
 
   // ── Typed balances, used only for accounts with no shares or cash (see accountBalances)
-  const [accounts, setAccounts] = useState(EXAMPLE_BALANCES);
+  const [accounts, setAccounts] = useState(saved.accounts ?? EXAMPLE_BALANCES);
 
   // ── Current holdings: { "Taxable": { SPY: shares } }
-  const [currentHoldings, setCurrentHoldings] = useState(() => {
-    const h = {};
-    for (const acct of ACCOUNT_TYPES) h[acct] = {};
-    return h;
-  });
+  const [currentHoldings, setCurrentHoldings] = useState(
+    () => saved.currentHoldings ?? Object.fromEntries(ACCOUNT_TYPES.map(a => [a, {}]))
+  );
 
   // ── Analysis results
   const [analysisState, setAnalysisState] = useState('idle'); // idle | loading | done | error
@@ -144,9 +174,9 @@ export default function App() {
 
   // ── UI tabs
   const [tab, setTab] = useState('holdings'); // holdings | analysis | trades | retirement | portfolios | learn
-  const [selectedTemplateId, setSelectedTemplateId] = useState(null);
-  const [extraTemplateIds, setExtraTemplateIds] = useState([]);
-  const [comparisonMode, setComparisonMode] = useState(true);
+  const [selectedTemplateId, setSelectedTemplateId] = useState(saved.selectedTemplateId ?? null);
+  const [extraTemplateIds, setExtraTemplateIds] = useState(saved.extraTemplateIds ?? []);
+  const [comparisonMode, setComparisonMode] = useState(saved.comparisonMode ?? true);
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const isMobile = useMediaQuery('(max-width: 1023px)');
@@ -156,60 +186,27 @@ export default function App() {
   // targets, the trade preview would suggest selling everything.
   const [loadedQuotes, setLoadedQuotes] = useState({});
   const [scenarioName, setScenarioName] = useState('');
-  const [scenarios, setScenarios] = useState(loadScenarios);
+  const [scenarios, setScenarios] = useState(savedScenarios);
 
   // ── Display prefs, backup tracking, stale-price handling
-  const [prefs, setPrefs] = useState({ fontScale: 1, highContrast: false });
-  const [learning, setLearning] = useState({ rubricChoice: null, modules: {} });
-  const [lastBackupAt, setLastBackupAt] = useState(null);
+  const [prefs, setPrefs] = useState({
+    fontScale: 1,
+    highContrast: false,
+    ...noticePrefs(saved),
+  });
+  const [learning, setLearning] = useState(saved.learning ?? { rubricChoice: null, modules: {} });
+  const [lastBackupAt, setLastBackupAt] = useState(saved.lastBackupAt ?? null);
   const [staleQuotes, setStaleQuotes] = useState({}); // { SPY: cachedAtMs }
   const [priceOverrides, setPriceOverrides] = useState({}); // { SPY: number }
   // Typed for holdings with no other price, and saved: { XYZ: { price, enteredAt } }
-  const [manualPrices, setManualPrices] = useState({});
+  const [manualPrices, setManualPrices] = useState(saved.manualPrices ?? {});
   // The last edit that made an account's value jump: { cells, pasted, accounts, typed }
   const [jump, setJump] = useState(null);
 
   // ── Retirement state
-  const [retirement, setRetirement] = useState({
-    monthlySpend: 4000,
-    inflationRate: 0.03,
-    horizonYears: 30,
-    socialSecurityMonthly: 0,
-    pensionMonthly: 0,
-    cashBufferMonths: 12,
-    guardrail: 'none',
-    driftMode: 'historical',
-    sequenceStrategy: 'taxable-first',
-    rothConversionAnnual: 0,
-    expectedReturn: null,
-    birthYear: 1960,
-    socialSecurityStartAge: 67,
-    pensionStartAge: 65,
-  });
+  const [retirement, setRetirement] = useState({ ...DEFAULT_RETIREMENT, ...saved.retirement });
   const [retirementResults, setRetirementResults] = useState(null);
   const [retirementCalculating, setRetirementCalculating] = useState(false);
-
-  // ── Load persisted state
-  useEffect(() => {
-    const saved = loadState();
-    setPrefs(p => ({ ...p, ...noticePrefs(saved) }));
-    if (!saved) return;
-    if (saved.tickers) {
-      setTickers(saved.tickers);
-      setTickerInput(saved.tickers.join(', '));
-    }
-    if (saved.lookback) setLookback(saved.lookback);
-    if (saved.threshold) setThreshold(saved.threshold);
-    if (saved.accounts) setAccounts(saved.accounts);
-    if (saved.currentHoldings) setCurrentHoldings(saved.currentHoldings);
-    setManualPrices(cleanManualPrices(saved.manualPrices));
-    if (saved.retirement) setRetirement(saved.retirement);
-    if (saved.lastBackupAt) setLastBackupAt(saved.lastBackupAt);
-    if (saved.learning) setLearning(saved.learning);
-    if (saved.selectedTemplateId) setSelectedTemplateId(saved.selectedTemplateId);
-    if (Array.isArray(saved.extraTemplateIds)) setExtraTemplateIds(saved.extraTemplateIds);
-    if (typeof saved.comparisonMode === 'boolean') setComparisonMode(saved.comparisonMode);
-  }, []);
 
   // ── Persist on change
   useEffect(() => {
@@ -769,14 +766,10 @@ export default function App() {
   });
 
   const downloadPlan = () => {
-    const url = URL.createObjectURL(
-      new Blob([exportPlan(currentState(), scenarios)], { type: 'application/json' })
+    saveFile(
+      `risk-parity-compass-plan-${new Date().toISOString().slice(0, 10)}.json`,
+      exportPlan(currentState(), scenarios)
     );
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `risk-parity-compass-plan-${new Date().toISOString().slice(0, 10)}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
     setLastBackupAt(Date.now());
   };
 
@@ -1407,6 +1400,15 @@ export default function App() {
 
         {/* MAIN CONTENT */}
         <main style={isMobile ? { ...S.main, paddingBottom: 96 } : S.main}>
+          <DamageNotice
+            S={S}
+            damage={damage}
+            onDownload={() => saveFile('risk-parity-compass-original.json', damagedFile(damage))}
+            onDismiss={() => {
+              dismissDamage();
+              setDamage(null);
+            }}
+          />
           {showSharesNotice && (
             <div style={S.staleBanner} role="status" className="sd-noprint">
               <span>
