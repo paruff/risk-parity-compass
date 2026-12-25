@@ -1,5 +1,6 @@
 // Versioned persistence, plan export/import, backup reminder.
 import { LOOKBACK_OPTIONS } from './finance';
+import { TICKER } from './priceSnapshot';
 
 const PREFIX = 'rpcompass_';
 export const STORAGE_KEY = `${PREFIX}state`;
@@ -97,6 +98,21 @@ const PLAN_FIELDS = {
 const invalidField = saved =>
   Object.keys(PLAN_FIELDS).find(k => saved[k] !== undefined && !PLAN_FIELDS[k](saved[k]));
 
+const isDay = v => /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v));
+
+// Prices typed by hand: { [ticker]: { price, enteredAt } }. Entries that cannot be used are dropped.
+export function cleanManualPrices(value) {
+  if (!isObject(value)) return {};
+  return Object.fromEntries(
+    Object.entries(value)
+      .filter(([t, v]) => TICKER.test(t) && isObject(v) && Number.isFinite(v.price) && v.price > 0)
+      .map(([t, { price, enteredAt }]) => [
+        t,
+        { price, enteredAt: isDay(enteredAt) ? enteredAt : null },
+      ])
+  );
+}
+
 export function importPlan(json) {
   let doc;
   try {
@@ -121,7 +137,9 @@ export function importPlan(json) {
   ) {
     throw new Error('Plan scenarios are not valid.');
   }
-  return { state: { ...s, schemaVersion: SCHEMA_VERSION }, scenarios };
+  const state = { ...s, schemaVersion: SCHEMA_VERSION };
+  if (s.manualPrices !== undefined) state.manualPrices = cleanManualPrices(s.manualPrices);
+  return { state, scenarios };
 }
 
 export function storageBytes() {

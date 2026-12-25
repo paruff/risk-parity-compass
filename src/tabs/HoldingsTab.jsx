@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   ACCOUNT_TYPES,
   CASH,
@@ -10,18 +10,23 @@ import {
 import { C } from '../tokens';
 import { BalanceLine } from '../components/AccountBalances';
 import ErrorBoundary from '../components/ErrorBoundary';
+import PriceBox from '../components/PriceBox';
 
 export default function HoldingsTab({
   S,
   balances,
   currentHoldings,
   handlePaste,
+  manualPrices,
+  needsPrice,
   noPrice,
   prices,
   pricesLoading,
+  reviewEdit,
   targetWeights,
   tickers,
   updateHolding,
+  updateManualPrice,
 }) {
   const [edited, setEdited] = useState(() => new Set()); // 'account|ticker' typed this visit
   const [pasted, setPasted] = useState(null); // { rows, skipped } of the last paste
@@ -44,6 +49,17 @@ export default function HoldingsTab({
         !tickers.includes(t) &&
         (currentHoldings[acct][t] > 0 || edited.has(`${acct}|${t}`))
     );
+  // Compares a box's amount when it is left with what it held when it was entered.
+  const amountOnFocus = useRef(0);
+  const reviewed = (account, ticker) => {
+    const amount = currentHoldings[account]?.[ticker] ?? 0;
+    return {
+      onFocus: () => {
+        amountOnFocus.current = amount;
+      },
+      onBlur: () => reviewEdit([{ account, ticker, was: amountOnFocus.current, now: amount }]),
+    };
+  };
   const shareBox = (acct, ticker) => {
     const shares = currentHoldings[acct]?.[ticker] ?? 0;
     return (
@@ -60,6 +76,7 @@ export default function HoldingsTab({
           style={S.input}
           value={currentHoldings[acct]?.[ticker] ?? ''}
           placeholder="0"
+          {...reviewed(acct, ticker)}
           onChange={e => {
             setEdited(s => new Set(s).add(`${acct}|${ticker}`));
             updateHolding(acct, ticker, e.target.value);
@@ -76,6 +93,15 @@ export default function HoldingsTab({
           <div style={{ fontSize: 13, color: C.warning, marginTop: 3 }}>
             No price, counted as $0
           </div>
+        )}
+        {shares > 0 && needsPrice.includes(ticker) && (
+          <PriceBox
+            S={S}
+            account={acct}
+            ticker={ticker}
+            typed={manualPrices[ticker]}
+            onChange={updateManualPrice}
+          />
         )}
       </div>
     );
@@ -148,6 +174,7 @@ export default function HoldingsTab({
                 style={S.input}
                 value={currentHoldings[acct]?.[CASH] ?? ''}
                 placeholder="0"
+                {...reviewed(acct, CASH)}
                 onChange={e => updateHolding(acct, CASH, e.target.value)}
               />
             </div>

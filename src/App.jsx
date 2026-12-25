@@ -2,6 +2,7 @@ import ErrorBoundary from './components/ErrorBoundary';
 import { proxyReturns, rollingForPlan } from './utils/longRun';
 import Tooltip from './components/Tooltip';
 import AccountBalances, { ExcludesNote } from './components/AccountBalances';
+import JumpWarning from './components/JumpWarning';
 import PriceDate from './components/PriceDate';
 
 function useMediaQuery(query) {
@@ -15,11 +16,13 @@ function useMediaQuery(query) {
   return matches;
 }
 import { useState, useEffect, useCallback, useRef } from 'react';
+import { flushSync } from 'react-dom';
 import {
   ACCOUNT_TYPES,
   EXAMPLE_BALANCES,
   accountBalances,
   isExample,
+  valueJump,
   CASH,
   LOOKBACK_OPTIONS,
   fetchQuote,
@@ -66,6 +69,7 @@ import {
   backupDue,
   getCachedQuote,
   cacheQuote,
+  cleanManualPrices,
 } from './utils/storage';
 import { C } from './tokens';
 
@@ -87,6 +91,15 @@ const noticePrefs = plan => ({
   ...plan?.prefs,
 });
 const sum = byAccount => Object.values(byAccount).reduce((a, b) => a + b, 0);
+
+// The holdings with each cell ({ account, ticker, was, now }) set to its `was` or `now`.
+const withCells = (holdings, cells, key) =>
+  cells.reduce(
+    (h, c) => ({ ...h, [c.account]: { ...h[c.account], [c.ticker]: c[key] } }),
+    holdings
+  );
+const localDay = (d = new Date()) =>
+  [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(n => String(n).padStart(2, '0')).join('-');
 
 // Typed prices above 0, for tickers whose own quote is stale.
 const activeOverrides = (typed, stale) =>
@@ -139,7 +152,7 @@ export default function App() {
   const isMobile = useMediaQuery('(max-width: 1023px)');
   const lookbackRef = useRef(null);
   const [tickerStatus, setTickerStatus] = useState({}); // { SPY: 'ok'|'error'|'pending' }
-  // { SPY: { price, asOf } } from the ticker check. Kept apart from `prices`: with prices but no
+  // { SPY: { price, asOf } } from the ticker check, or null once checked with no price. Kept apart from `prices`: with prices but no
   // targets, the trade preview would suggest selling everything.
   const [loadedQuotes, setLoadedQuotes] = useState({});
   const [scenarioName, setScenarioName] = useState('');
@@ -151,6 +164,10 @@ export default function App() {
   const [lastBackupAt, setLastBackupAt] = useState(null);
   const [staleQuotes, setStaleQuotes] = useState({}); // { SPY: cachedAtMs }
   const [priceOverrides, setPriceOverrides] = useState({}); // { SPY: number }
+  // Typed for holdings with no other price, and saved: { XYZ: { price, enteredAt } }
+  const [manualPrices, setManualPrices] = useState({});
+  // The last edit that made an account's value jump: { cells, pasted, accounts, typed }
+  const [jump, setJump] = useState(null);
 
   // ── Retirement state
   const [retirement, setRetirement] = useState({
@@ -185,6 +202,7 @@ export default function App() {
     if (saved.threshold) setThreshold(saved.threshold);
     if (saved.accounts) setAccounts(saved.accounts);
     if (saved.currentHoldings) setCurrentHoldings(saved.currentHoldings);
+    setManualPrices(cleanManualPrices(saved.manualPrices));
     if (saved.retirement) setRetirement(saved.retirement);
     if (saved.lastBackupAt) setLastBackupAt(saved.lastBackupAt);
     if (saved.learning) setLearning(saved.learning);
@@ -201,6 +219,7 @@ export default function App() {
       threshold,
       accounts,
       currentHoldings,
+      manualPrices,
       retirement,
       selectedTemplateId,
       extraTemplateIds,
@@ -215,6 +234,7 @@ export default function App() {
     threshold,
     accounts,
     currentHoldings,
+    manualPrices,
     retirement,
     selectedTemplateId,
     extraTemplateIds,
@@ -240,13 +260,12 @@ export default function App() {
         threshold,
         typedInUse,
         held: entered(currentHoldings),
-        overrides,
+        overrides: Object.entries(overrides).sort(),
       }),
     [tickers, lookback, threshold, typedInUse, currentHoldings]
   );
   // A typed price counts only while its box is on screen, which is while the quote is stale.
   const overrides = activeOverrides(priceOverrides, staleQuotes);
-  const isStale = analysisState === 'done' && lastRunSignature !== signatureWith(overrides);
 
   // Listed tickers, then anything else still held (a template may have dropped it from the list).
   const pricedKey = [...new Set([...tickers, ...heldTickers(currentHoldings)])].join(',');
@@ -254,8 +273,10 @@ export default function App() {
   // ── Debounced ticker validation
   useEffect(() => {
     const keepQuote = (t, quote) => {
-      if (!quote) return;
-      setLoadedQuotes(q => ({ ...q, [t]: { price: quote.latestPrice, asOf: quote.asOf } }));
+      setLoadedQuotes(q => ({
+        ...q,
+        [t]: quote ? { price: quote.latestPrice, asOf: quote.asOf } : (q[t] ?? null),
+      }));
     };
     const timer = setTimeout(async () => {
       const checks = pricedKey
@@ -283,15 +304,27 @@ export default function App() {
     return () => clearInterval(t);
   }, [retryCountdown]);
 
-  // Prices for everything on screen: typed override, analysis, then loaded.
+  // Prices for everything on screen: typed override, analysis, loaded, then typed by hand.
   const displayPrices = {};
   const pricedTickers = pricedKey.split(',').filter(Boolean);
   for (const t of pricedTickers) {
     const price = overrides[t] ?? (prices[t] || loadedQuotes[t]?.price);
     if (price) displayPrices[t] = price;
   }
+  const pricesLoading = unpricedHoldings(currentHoldings, displayPrices).some(
+    t => !(t in loadedQuotes)
+  );
+  const needsPrice = pricedTickers.filter(t => loadedQuotes[t] === null && !displayPrices[t]);
+  const manualInUse = Object.fromEntries(
+    heldTickers(currentHoldings)
+      .filter(t => needsPrice.includes(t) && manualPrices[t])
+      .map(t => [t, manualPrices[t].price])
+  );
+  Object.assign(displayPrices, manualInUse);
   const noPrice = unpricedHoldings(currentHoldings, displayPrices);
-  const pricesLoading = noPrice.some(t => tickerStatus[t] !== 'error');
+  const isStale =
+    analysisState === 'done' &&
+    lastRunSignature !== signatureWith({ ...manualInUse, ...overrides });
 
   // ── What each account is worth. Everything below and every tab uses these, not the typed figures.
   const balances = accountBalances(currentHoldings, accounts, displayPrices);
@@ -352,7 +385,15 @@ export default function App() {
         const bad = list.filter((_, i) => settled[i].status === 'rejected');
         if (bad.length > 0) {
           setFailedTicker(bad[0]);
-          throw new Error(`Could not fetch data for ${bad.join(', ')}`);
+          const [have, they, them] =
+            bad.length > 1 ? ['have', 'they', 'them'] : ['has', 'it', 'it'];
+          const names = bad.join(', ');
+          const kept = heldTickers(currentHoldings).some(t => bad.includes(t));
+          throw new Error(
+            `Could not fetch data for ${names}. ${names} ${have} no price history, so ${they} ` +
+              `can't have a target. Remove ${them} from your list to continue.` +
+              (kept ? ' Your shares stay, under Also held here.' : '')
+          );
         }
         const results = settled.filter(s => s.status === 'fulfilled').map(s => s.value);
 
@@ -369,8 +410,14 @@ export default function App() {
           if (!newPrices[t] && loadedQuotes[t]) newPrices[t] = loadedQuotes[t].price;
         }
 
+        // Then a price typed by hand. Kept out of `prices`, so a real one replaces it at once.
+        const usedManual = Object.fromEntries(
+          others.filter(t => !newPrices[t] && manualPrices[t]).map(t => [t, manualPrices[t].price])
+        );
+        const runPrices = { ...newPrices, ...usedManual };
+
         // Balances from the prices just fetched, not from what was on screen.
-        const values = amounts(accountBalances(currentHoldings, accounts, newPrices));
+        const values = amounts(accountBalances(currentHoldings, accounts, runPrices));
         const total = sum(values);
         if (!(total > 0)) {
           throw new Error('Nothing you hold has a price, so your accounts are worth $0 here.');
@@ -379,8 +426,8 @@ export default function App() {
         const newCloses = alignCloses(results.filter(r => list.includes(r.ticker)));
         const corr = correlationMatrix(newCloses);
         const weights = ercWeights(newVols, corr);
-        const allocation = taxLocationWaterfall(weights, newPrices, values, total);
-        const newTrades = generateTrades(currentHoldings, allocation, newPrices, total, threshold);
+        const allocation = taxLocationWaterfall(weights, runPrices, values, total);
+        const newTrades = generateTrades(currentHoldings, allocation, runPrices, total, threshold);
 
         // Phase 3: correlation, risk contribution, performance simulation
         const rc = riskContribution(weights, newVols, corr);
@@ -399,7 +446,7 @@ export default function App() {
         setPerfData(perf);
         setAnalysisState('done');
         setLastFetch(new Date().toISOString());
-        setLastRunSignature(signatureWith(usedOverrides, list));
+        setLastRunSignature(signatureWith({ ...usedManual, ...usedOverrides }, list));
         setTab(showTab);
       } catch (e) {
         setErrorMsg(e.message ?? String(e));
@@ -413,6 +460,7 @@ export default function App() {
       accounts,
       currentHoldings,
       loadedQuotes,
+      manualPrices,
       threshold,
       signatureWith,
       priceOverrides,
@@ -593,6 +641,64 @@ export default function App() {
     }));
   };
 
+  const updateManualPrice = (ticker, price) =>
+    setManualPrices(({ [ticker]: _old, ...rest }) =>
+      price > 0 ? { ...rest, [ticker]: { price, enteredAt: localDay() } } : rest
+    );
+
+  // Called when a share or cash box is left, or after a paste, with the cells it changed.
+  const reviewEdit = (edited, pasted = false) => {
+    const cells = edited.filter(c => c.was !== c.now);
+    if (cells.length === 0) return;
+    const valuesWith = key =>
+      accountBalances(withCells(currentHoldings, cells, key), {}, displayPrices);
+    const before = valuesWith('was');
+    const after = valuesWith('now');
+    const jumped = [...new Set(cells.map(c => c.account))].filter(
+      a =>
+        cells.some(c => c.account === a && c.was > 0) &&
+        ![...before[a].missing, ...after[a].missing].some(t => !(t in loadedQuotes)) &&
+        valueJump(before[a].balance, after[a].balance)
+    );
+    // Without this an emptied account would fall back to a balance typed long ago.
+    const emptied = jumped.filter(a => after[a].source === 'empty');
+    emptied.forEach(a => updateAccount(a, 0));
+
+    const again = jump?.cells.find(
+      j => j.account === cells[0].account && j.ticker === cells[0].ticker
+    );
+    const putBack = !pasted && again?.was === cells[0].now;
+    if (jumped.length > 0 && !putBack) {
+      setJump({
+        cells,
+        pasted,
+        accounts: jumped.map(a => ({
+          account: a,
+          before: before[a].balance,
+          after: after[a].balance,
+        })),
+        typed: emptied.length > 0 ? accounts : null,
+      });
+    } else if (again) setJump(null);
+  };
+
+  // Clears the warning, and returns focus to the box it was about.
+  const closeJump = undo => {
+    const { cells, pasted, typed } = jump;
+    // Rendered first, so the box sees its restored value when it gets focus.
+    flushSync(() => {
+      if (undo) {
+        setCurrentHoldings(h => withCells(h, cells, 'was'));
+        if (typed) setAccounts(typed);
+      }
+      setJump(null);
+    });
+    const [{ account, ticker }] = cells;
+    const box = ticker === CASH ? `cash-${account}` : `holding-${account}-${ticker}`;
+    const target = pasted ? null : document.getElementById(box);
+    (target ?? document.getElementById(`tab-${tab}`))?.focus();
+  };
+
   const applyTickerInput = () => {
     const parsed = tickerInput
       .split(/[,\s]+/)
@@ -605,6 +711,15 @@ export default function App() {
   const handlePaste = e => {
     const pasted = parseHoldings(e.clipboardData.getData('text'));
     pasted.rows.forEach(r => updateHolding(r.account, r.ticker, r.shares));
+    reviewEdit(
+      pasted.rows.map(({ account, ticker, shares }) => ({
+        account,
+        ticker,
+        was: currentHoldings[account]?.[ticker] ?? 0,
+        now: shares,
+      })),
+      true
+    );
     return pasted;
   };
 
@@ -644,6 +759,7 @@ export default function App() {
     threshold,
     accounts,
     currentHoldings,
+    manualPrices,
     retirement,
     selectedTemplateId,
     extraTemplateIds,
@@ -666,6 +782,7 @@ export default function App() {
 
   const importPlanText = text => {
     const { state, scenarios: imported } = importPlan(text); // throws on invalid input
+    setJump(null); // its Undo was for the plan being replaced
     if (state.tickers) {
       setTickers(state.tickers);
       setTickerInput(state.tickers.join(', '));
@@ -674,6 +791,7 @@ export default function App() {
     if (state.threshold) setThreshold(state.threshold);
     if (state.accounts) setAccounts(state.accounts);
     if (state.currentHoldings) setCurrentHoldings(state.currentHoldings);
+    if (state.manualPrices) setManualPrices(state.manualPrices);
     if (state.retirement) setRetirement(r => ({ ...r, ...state.retirement }));
     setPrefs(p => ({ ...p, ...noticePrefs(state) }));
     if (state.learning) setLearning(state.learning);
@@ -705,6 +823,7 @@ export default function App() {
   };
 
   const loadScenario = s => {
+    setJump(null);
     setTickers(s.tickers);
     setTickerInput(s.tickers.join(', '));
     if (s.lookback) setLookback(s.lookback);
@@ -1377,6 +1496,13 @@ export default function App() {
             ))}
           </div>
 
+          <JumpWarning
+            S={S}
+            jump={jump}
+            onUndo={() => closeJump(true)}
+            onDismiss={() => closeJump(false)}
+          />
+
           {/* ── HOLDINGS TAB ── */}
           {tab === 'holdings' && (
             <HoldingsTab
@@ -1384,12 +1510,16 @@ export default function App() {
               balances={balances}
               currentHoldings={currentHoldings}
               handlePaste={handlePaste}
+              manualPrices={manualPrices}
+              needsPrice={needsPrice}
               noPrice={noPrice}
               prices={displayPrices}
               pricesLoading={pricesLoading}
               targetWeights={targetWeights}
+              reviewEdit={reviewEdit}
               tickers={tickers}
               updateHolding={updateHolding}
+              updateManualPrice={updateManualPrice}
             />
           )}
 
