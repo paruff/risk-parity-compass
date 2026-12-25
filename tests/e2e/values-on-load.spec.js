@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import { dailyDatesFor, mockPrices } from './helpers/mockPrices.js';
+import { mockPrices } from './helpers/mockPrices.js';
+import { openWithState, savedQuote } from './helpers/openWithState.js';
 
 // Hand-computed: 100 SPY @ $600 = $60,000, 200 TLT @ $95 = $19,000, cash $1,000: $80,000.
 const CLOSES = Array.from({ length: 300 }, (_, i) => 100 + Math.sin(i * 0.1) * 5);
@@ -9,14 +10,11 @@ const TAXABLE = { SPY: 100, TLT: 200, CASH: 1000 };
 
 async function open(page, { held = {}, tickers = ['SPY', 'TLT'], prices = {}, saved } = {}) {
   await mockPrices(page, CLOSES, undefined, { ...PRICES, ...prices });
-  await page.addInitScript(
-    ([state, quotes]) => {
-      localStorage.setItem('rpcompass_state', JSON.stringify(state));
-      if (quotes) localStorage.setItem('rpcompass_pricecache', JSON.stringify(quotes));
-    },
-    [{ tickers, currentHoldings: { Taxable: { ...TAXABLE, ...held } } }, saved]
+  await openWithState(
+    page,
+    { tickers, currentHoldings: { Taxable: { ...TAXABLE, ...held } } },
+    saved
   );
-  await page.goto('/risk-parity-compass/');
 }
 
 const card = page => page.getByTestId('holdings-value');
@@ -27,17 +25,6 @@ async function analyse(page) {
   await expect(page.locator('text=Risk Parity Weights')).toBeVisible({ timeout: 15000 });
   await page.click('button:has-text("Current Holdings")');
 }
-
-const savedQuote = (ticker, price) => ({
-  [`${ticker}|1y`]: {
-    ticker,
-    closes: CLOSES.map(c => (c * price) / CLOSES[CLOSES.length - 1]),
-    dates: dailyDatesFor(CLOSES.length, '2026-10-01'),
-    latestPrice: price,
-    asOf: '2026-10-01',
-    at: Date.UTC(2026, 9, 1),
-  },
-});
 
 test.describe('Values on load', () => {
   test('shows value, weight and total before Run Analysis', async ({ page }) => {
@@ -103,7 +90,7 @@ test.describe('Values on load', () => {
     await open(page, {
       held: { XYZ: 50 },
       tickers: ['SPY', 'TLT', 'XYZ'],
-      saved: savedQuote('XYZ', 20),
+      saved: savedQuote('XYZ', 20, CLOSES),
     });
     // 50 x $20 = $1,000 on top of $80,000
     await expect(card(page)).toContainText('Total tracked (incl. cash): $81,000');
@@ -120,7 +107,7 @@ test.describe('Values on load', () => {
   });
 
   test('a typed override changes the value at once', async ({ page }) => {
-    await open(page, { prices: { SPY: null }, saved: savedQuote('SPY', 600) });
+    await open(page, { prices: { SPY: null }, saved: savedQuote('SPY', 600, CLOSES) });
     await analyse(page);
     await expect(card(page)).toContainText('$80,000');
     await page.getByLabel('Override price for SPY').fill('610');

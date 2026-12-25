@@ -446,7 +446,7 @@ describe('properties: sequencing and guardrails', () => {
       const r = withdrawalSequence(accounts, s.spend, {
         strategy: s.strategy,
         bracketHeuristic: s.bracketHeuristic,
-        rothConversionMonthly: s.conversion,
+        rothConversion: s.conversion,
         rmdByAccount: { 'Traditional IRA / 401k': s.rmdShare * s.trad },
       });
       for (const a of Object.keys(accounts)) {

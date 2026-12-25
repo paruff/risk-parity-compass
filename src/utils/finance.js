@@ -432,14 +432,12 @@ function alignCloses(quotes) {
     const shared = Math.min(...quotes.map(q => q.closes.length));
     return Object.fromEntries(quotes.map(q => [q.ticker, q.closes.slice(-shared)]));
   }
-  const byDate = quotes.map(q => new Map(q.dates.map((d, i) => [d, q.closes[i]])));
-  const days = (quotes[0]?.dates ?? []).filter(d => byDate.every(m => m.has(d)));
-  if (quotes.length > 0 && days.length < 10) {
-    throw new Error(
-      `Prices for ${quotes.map(q => q.ticker).join(', ')} share only ${days.length} days`
-    );
+  const { aligned } = computeOverlap(Object.fromEntries(quotes.map(q => [q.ticker, q])));
+  const days = Object.values(aligned)[0]?.length ?? 0;
+  if (quotes.length > 0 && days < 10) {
+    throw new Error(`Prices for ${quotes.map(q => q.ticker).join(', ')} share only ${days} days`);
   }
-  return Object.fromEntries(quotes.map((q, i) => [q.ticker, days.map(d => byDate[i].get(d))]));
+  return aligned;
 }
 
 // Pairwise correlation matrix from { ticker: closes[] }.

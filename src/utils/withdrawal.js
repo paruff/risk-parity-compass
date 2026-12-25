@@ -666,20 +666,24 @@ function bracketFillSequence(bal, monthlySpend, { rmdMonthly, headroom, conversi
   };
 }
 
+// Traditional withdrawals that stay in the target bracket, dollars a year (a heuristic).
+const BRACKET_CAP_PER_YEAR = 44000;
+
 // Withdrawal sequencing: determine which account to draw from each month.
 // Order: Taxable → Traditional (max of needed and RMD) → Roth
 // accounts: { "Taxable": balance, "Traditional IRA / 401k": balance, "Roth IRA": balance }
 // monthlySpend: total monthly spend needed
-// options: { strategy?: 'taxable-first' | 'bracket-fill', rothConversionMonthly?: number (bracket-fill only), bracketHeuristic?: boolean, rmdByAccount?: Record<string, number>, traditionalBracketCap?: number }
-// rmdByAccount and traditionalBracketCap are MONTHLY values (not annual)
-// Returns: { byAccount (monthly), totalSpend (monthly), bracketUsed (monthly), shortfall (monthly), rmdSurplus }
+// options: { strategy?: 'taxable-first' | 'bracket-fill', rothConversion?: number (bracket-fill only), bracketHeuristic?: boolean, rmdByAccount?: Record<string, number>, traditionalBracketCap?: number }
+// Every amount, in and out, is per the same period as monthlySpend. Only the default bracket cap
+// assumes a month; yearlyWithdrawals passes yearly amounts throughout.
+// Returns: { byAccount, totalSpend, bracketUsed, shortfall, rmdSurplus }
 export function withdrawalSequence(accounts, monthlySpend, options = {}) {
   const {
     bracketHeuristic = false,
     rmdByAccount = {},
-    traditionalBracketCap = 44000 / 12,
+    traditionalBracketCap = BRACKET_CAP_PER_YEAR / 12,
     strategy = 'taxable-first',
-    rothConversionMonthly = 0,
+    rothConversion = 0,
   } = options;
 
   const taxableBalance = accounts.Taxable ?? 0;
@@ -693,7 +697,7 @@ export function withdrawalSequence(accounts, monthlySpend, options = {}) {
     return bracketFillSequence({ taxableBalance, traditionalBalance, rothBalance }, monthlySpend, {
       rmdMonthly,
       headroom: traditionalBracketCap,
-      conversion: rothConversionMonthly,
+      conversion: rothConversion,
     });
   }
 
@@ -748,6 +752,21 @@ export function withdrawalSequence(accounts, monthlySpend, options = {}) {
     shortfall,
     rmdSurplus,
   };
+}
+
+// One year of withdrawals per account. withdrawalSequence works in any period as long as every
+// amount uses the same one; a year keeps a small account from being drawn past its balance.
+// Returns withdrawalSequence's result in dollars per year.
+export function yearlyWithdrawals(accounts, yearlySpend, options = {}) {
+  const { birthYear, strategy, rothConversionAnnual = 0 } = options;
+  const traditional = 'Traditional IRA / 401k';
+  const { rmd } = requiredMinimumDistribution(73, accounts[traditional] ?? 0, { birthYear });
+  return withdrawalSequence(accounts, yearlySpend, {
+    strategy,
+    rmdByAccount: { [traditional]: rmd },
+    traditionalBracketCap: BRACKET_CAP_PER_YEAR,
+    rothConversion: rothConversionAnnual,
+  });
 }
 
 // VPW (Variable Percentage Withdrawal) table based on standard mortality tables
@@ -849,20 +868,6 @@ const VPW_TABLE = {
 // opts: { periodsPerYear = 12, initialRate, upperGuardrail, lowerGuardrail, age, vpwTable, originalSpend, wasCut, step }
 // Returns: { nextSpend, policyState, cutRate, gkState, withdrawalRate }
 
-// One year of withdrawals per account. withdrawalSequence works in any period as long as every
-// amount uses the same one; a year keeps a small account from being drawn past its balance.
-// Returns withdrawalSequence's result in dollars per year.
-export function yearlyWithdrawals(accounts, yearlySpend, options = {}) {
-  const { birthYear, strategy, rothConversionAnnual = 0 } = options;
-  const traditional = 'Traditional IRA / 401k';
-  const { rmd } = requiredMinimumDistribution(73, accounts[traditional] ?? 0, { birthYear });
-  return withdrawalSequence(accounts, yearlySpend, {
-    strategy,
-    rmdByAccount: { [traditional]: rmd },
-    traditionalBracketCap: 44000,
-    rothConversionMonthly: rothConversionAnnual,
-  });
-}
 export function guardrailSpend(currentSpend, portfolioValue, startingValue, policy, opts = {}) {
   const periodsPerYear = opts.periodsPerYear ?? 12;
   const step = opts.step ?? 0; // current step (month) for year-boundary evaluation

@@ -70,3 +70,28 @@ export function rollingLongRun(
   });
   return { ...r, effectiveYears: path.length - 1, basis: 'long-run' };
 }
+
+/**
+ * Rolling metrics for one portfolio and spending plan: on the 1928-2025 proxies when every holding
+ * has one, else on `monthlyPath`, the portfolio's own history. Every view uses this, so none can
+ * leave out part of the plan.
+ * plan: { horizonYears, inflationRate, netMonthlySpend, laterIncome }
+ */
+export function rollingForPlan(weights, monthlyPath, totalValue, plan) {
+  const { horizonYears, inflationRate, netMonthlySpend, laterIncome } = plan;
+  return (
+    rollingLongRun(weights, totalValue, {
+      horizonYears,
+      inflationRate,
+      annualSpend: netMonthlySpend * 12,
+      laterIncome,
+    }) ??
+    rollingWithdrawalRates(monthlyPath, {
+      horizonYears,
+      periodsPerYear: 12,
+      inflationRate,
+      monthlySpend: netMonthlySpend,
+      laterIncome,
+    })
+  );
+}

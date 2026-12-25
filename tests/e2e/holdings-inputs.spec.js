@@ -1,20 +1,13 @@
 import { test, expect } from '@playwright/test';
-import { dailyDatesFor, mockPrices } from './helpers/mockPrices.js';
+import { mockPrices } from './helpers/mockPrices.js';
+import { openWithState, savedQuote } from './helpers/openWithState.js';
 
 const CLOSES = Array.from({ length: 300 }, (_, i) => 100 + Math.sin(i * 0.1) * 5);
 const PRICES = { SPY: { price: 600 }, TLT: { price: 95 }, VTI: { price: 300 }, SPYY: null };
 
 async function open(page, { state, saved, prices } = {}) {
   await mockPrices(page, CLOSES, undefined, { ...PRICES, ...prices });
-  await page.goto('/risk-parity-compass/');
-  await page.evaluate(
-    ([s, q]) => {
-      localStorage.setItem('rpcompass_state', JSON.stringify(s));
-      if (q) localStorage.setItem('rpcompass_pricecache', JSON.stringify(q));
-    },
-    [{ tickers: ['SPY', 'TLT'], ...state }, saved]
-  );
-  await page.reload();
+  await openWithState(page, { tickers: ['SPY', 'TLT'], ...state }, saved);
 }
 
 const card = page => page.getByTestId('holdings-value');
@@ -44,17 +37,9 @@ test('bulk paste reads 1,000 shares, keeps unlisted tickers and names skipped ro
 test('an override marks the analysis outdated and ends when the price is back', async ({
   page,
 }) => {
-  const quote = {
-    ticker: 'SPY',
-    closes: CLOSES,
-    dates: dailyDatesFor(CLOSES.length, '2026-10-01'),
-    latestPrice: 600,
-    asOf: '2026-10-01',
-    at: Date.UTC(2026, 9, 1),
-  };
   await open(page, {
     state: { currentHoldings: { Taxable: { SPY: 100 } } },
-    saved: { 'SPY|1y': quote },
+    saved: savedQuote('SPY', 600, CLOSES),
     prices: { SPY: null },
   });
   const run = () => page.getByRole('button', { name: /Run Analysis/ }).click();

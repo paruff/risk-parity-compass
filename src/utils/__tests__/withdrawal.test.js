@@ -661,7 +661,7 @@ describe('withdrawalSequence bracket-fill', () => {
 
   it('converts only the unused headroom to Roth', () => {
     // spend 2000 uses 2000 of headroom; 1000 left, so a 5000 request converts 1000
-    const r = withdrawalSequence(acc, 2000, { ...opt, rothConversionMonthly: 5000 });
+    const r = withdrawalSequence(acc, 2000, { ...opt, rothConversion: 5000 });
     expect(r.byAccount[T]).toBe(2000);
     expect(r.rothConversion).toBe(1000);
     expect(r.bracketUsed).toBe(3000);
@@ -669,7 +669,7 @@ describe('withdrawalSequence bracket-fill', () => {
 
   it('never converts more than the traditional balance holds', () => {
     const small = { Taxable: 0, [T]: 2500, 'Roth IRA': 0 };
-    const r = withdrawalSequence(small, 2000, { ...opt, rothConversionMonthly: 5000 });
+    const r = withdrawalSequence(small, 2000, { ...opt, rothConversion: 5000 });
     expect(r.rothConversion).toBe(500);
   });
 

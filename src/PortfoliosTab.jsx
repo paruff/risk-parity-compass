@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { computeOverlap, correlationMatrix, fetchMonthlyHistory } from './utils/finance';
 import { buildPortfolioPath } from './utils/portfolioPath';
-import { rollingWithdrawalRates, spendPlan } from './utils/withdrawal';
-import { rollingLongRun } from './utils/longRun';
+import { spendPlan } from './utils/withdrawal';
+import { rollingForPlan } from './utils/longRun';
 import {
   PORTFOLIO_TEMPLATES,
   diversificationScore,
@@ -36,20 +36,7 @@ async function portfolioMetrics(weights, histories, plan, totalValue) {
   const { aligned, effectiveYears } = computeOverlap(picked);
   if (Object.keys(aligned).length === 0) throw new Error('No overlapping price history');
   const path = buildPortfolioPath(aligned, weights, totalValue);
-  const rolling =
-    rollingLongRun(weights, totalValue, {
-      horizonYears: plan.horizonYears,
-      inflationRate: plan.inflationRate,
-      annualSpend: plan.netMonthlySpend * 12,
-      laterIncome: plan.laterIncome,
-    }) ??
-    rollingWithdrawalRates(path, {
-      horizonYears: plan.horizonYears,
-      periodsPerYear: 12,
-      inflationRate: plan.inflationRate,
-      monthlySpend: plan.netMonthlySpend,
-      laterIncome: plan.laterIncome,
-    });
+  const rolling = rollingForPlan(weights, path, totalValue, plan);
   return { ...rolling, effectiveYears, corr: correlationMatrix(aligned) };
 }
 
