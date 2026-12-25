@@ -47,8 +47,9 @@ npm run preview # preview the build on http://localhost:4173/risk-parity-compass
 
 1. **Assets** — enter tickers (comma-separated), pick a volatility lookback, set a rebalance threshold
 2. **Accounts** — enter Taxable, Traditional IRA/401k and Roth IRA balances, plus current share counts
-3. **Run Analysis** — fetches prices, computes targets, and generates trades
-4. **Retirement** — enter spend, horizon, inflation, birth year and any Social Security or pension income, then run the projection
+3. **See what you own** — the Holdings tab values your shares as you type them, before any analysis
+4. **Run Analysis** — computes targets and generates trades
+5. **Retirement** — enter spend, horizon, inflation, birth year and any Social Security or pension income, then run the projection
 
 State persists in `localStorage` under `rpcompass_*` keys (schemaVersion 2). Data saved under the old `shannonsdemon_*` keys (the project's former name) is migrated on first load and left in place as a backup; plan files exported under the old name still import.
 
@@ -56,7 +57,7 @@ State persists in `localStorage` under `rpcompass_*` keys (schemaVersion 2). Dat
 
 **Portfolios tab** — curated templates you can load, compare and analyse. Template weights are validated, never adjusted to sum to 1.
 
-**Data resilience** — every quote carries its snapshot date. If a ticker is missing from the snapshot the app says so and suggests close matches, and you can override a price by hand. The Retirement tab reports the effective history horizon and which ticker limits it.
+**Data resilience** — the date the prices were collected is shown above the tabs, using the oldest when they differ. If a ticker is missing from the snapshot the app says so and suggests close matches, and you can override a price by hand. The Retirement tab reports the effective history horizon and which ticker limits it.
 
 **Backup and accessibility** — Export plan / Import plan (versioned, validated JSON, includes scenarios); a reminder appears when a backup is over 30 days old or storage is nearly full. Text size (100/115/130%) and high contrast persist.
 
