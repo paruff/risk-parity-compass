@@ -48,8 +48,14 @@ They count as $0 as soon as the user enters any shares or cash, or edits any bal
 
 ### A ticker with no price
 
-- **In the ticker list:** Run Analysis stops with today's message, which suggests close matches and offers a manual price.
-- **Held but not in the list:** the analysis continues. The holding shows "No price, counted as $0", with a box to enter one. The account and the header total show "Excludes 1 holding with no price". No trade is suggested for it.
+Any held ticker without a price shows "No price, counted as $0" and a box labeled "Price per share". Typing a price above 0 values the holding at once, marked "Your price, entered Dec 25, 2026".
+
+- **It is saved,** so it does not have to be typed on every visit.
+- **It is used only while there is no other price.** Once the app has a price for that ticker, it uses that instead.
+- **Held but not in the list:** the analysis continues. Without a price, the account and the header total show "Excludes 1 holding with no price", and no trade is suggested for it. With a typed price it is treated like any other holding outside the list.
+- **In the ticker list:** Run Analysis still stops, because a target needs price history and one price is not enough. Today's message, which suggests close matches, gains: "XYZ has no price history, so it can't have a target. Remove it from your list to continue. Your shares stay, under Also held here."
+
+Today a price can be typed only when an older saved price is being used. That box stays as it is.
 
 Pulling prices for tickers outside the bundled set is the follow-up, tracked in [#77](https://github.com/paruff/risk-parity-compass/issues/77).
 
@@ -68,7 +74,7 @@ The existing warning for a position more than 10 points off target stays, and ca
 
 In `src/utils/finance.js`, pure:
 
-- `accountBalances(currentHoldings, typedBalances, prices)` returns, per account, `{ balance, source, missing }`. `source` is `'shares'`, `'typed'`, `'example'` or `'empty'`; `missing` lists held tickers with no price.
+- `accountBalances(currentHoldings, typedBalances, prices)`, where `prices` already includes typed prices for tickers that have no other, returns, per account, `{ balance, source, missing }`. `source` is `'shares'`, `'typed'`, `'example'` or `'empty'`; `missing` lists held tickers with no price.
 - `heldTickers(currentHoldings)` returns every ticker with shares above 0, without cash.
 - `valueJump(before, after, tolerance = 0.2)` returns whether to warn.
 - `validateAccount` is removed, along with its tests.
@@ -77,7 +83,7 @@ In `src/utils/finance.js`, pure:
 
 ### Saved data
 
-No format change; `schemaVersion` stays 2. Derived values are never saved. Old saves, scenarios and plan files load as they are, and their typed balances apply only to accounts without shares or cash.
+One optional field is added, `manualPrices`: `{ [ticker]: { price, enteredAt } }`. `schemaVersion` stays 2, because older saves simply lack it. It is included in plan files, and on load or import any entry that is not a finite price above 0 is ignored. Derived values are never saved. Old saves, scenarios and plan files load as they are, and their typed balances apply only to accounts without shares or cash.
 
 ### Contract to add to `docs/spec.md` §3
 
@@ -103,14 +109,18 @@ Worked by hand. Prices: SPY $600.00, TLT $95.00, VNQ $90.00. XYZ has no price.
 | 12 | In 1, SPY 100 → 126 | $95,600 (+19.5%): quiet |
 | 13 | In 1, SPY 100 → 127 | $96,200 (+20.25%): warn |
 | 14 | In 1, everything cleared | $0, typed balance now $0, warn; Undo gives back $80,000 |
+| 15 | 4, with a typed price of $20.00 for XYZ | 80,000 + 1,000 = **$81,000**, nothing missing |
+| 16 | 15, after the app gets its own XYZ price of $22.00 | 80,000 + 1,100 = **$81,100**; the typed price is not used |
+| 17 | 15, with XYZ in the ticker list, Run Analysis | Stops with the message above; the account still shows **$81,000** |
 
-End-to-end tests cover 1, 5, 8, 11 and 14, a reload, importing an old plan file, and a retirement projection from a typed balance alone. Existing tests that rely on typed balances beside shares are updated to the new rules, not removed.
+End-to-end tests cover 1, 5, 8, 11, 14, 15 and 17, a reload, importing an old plan file, and a retirement projection from a typed balance alone. Existing tests that rely on typed balances beside shares are updated to the new rules, not removed.
 
 ## Concerns
 
 - **Order of work.** Until [#70](https://github.com/paruff/risk-parity-compass/issues/70) ships, shares have no value until Run Analysis is clicked, and the jump warning cannot work before then. The app already fetches every price on load to check tickers, then discards it, so #70 is small. **Decided: build #70 first.**
 - **Numbers will change for existing users** whose typed balance and shares disagree. That is the point, but the first load after the update should say so once: "Account values now come from your shares."
 - **$0 for a missing price understates the portfolio,** and so also understates retirement results. The notice must appear beside retirement results too, not only on Holdings.
+- **A typed price goes stale.** Its entry date stays beside it.
 - **Prices can be days old.** The price date stays visible beside derived values.
 - **Selling holdings outside the target list** becomes a visible suggestion, and in a taxable account it may realise a gain. The existing tax reminder on the Trades tab stays, and [#74](https://github.com/paruff/risk-parity-compass/issues/74) will show the amounts.
 - **Accessibility:** the jump warning is announced to screen readers, Undo works from the keyboard, and labels do not rely on colour.
