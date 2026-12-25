@@ -1,6 +1,7 @@
 import ErrorBoundary from './components/ErrorBoundary';
 import { proxyReturns, rollingLongRun } from './utils/longRun';
 import Tooltip from './components/Tooltip';
+import PriceDate from './components/PriceDate';
 
 function useMediaQuery(query) {
   const [matches, setMatches] = useState(() => window.matchMedia(query).matches);
@@ -1095,9 +1096,11 @@ export default function App() {
               ✓ Analysis complete
               {lastFetch && (
                 <div style={{ color: C.onSurfaceMuted, marginTop: 2 }}>
-                  Last prices: {new Date(lastFetch).toLocaleTimeString()} (
-                  {Math.max(0, Math.round((Date.now() - new Date(lastFetch).getTime()) / 60000))}{' '}
-                  min ago)
+                  Analysis run at{' '}
+                  {new Date(lastFetch).toLocaleTimeString([], {
+                    hour: 'numeric',
+                    minute: '2-digit',
+                  })}
                 </div>
               )}
             </div>
@@ -1271,14 +1274,7 @@ export default function App() {
               ))}
             </div>
           )}
-          {lastFetch && (
-            <div
-              style={{ fontSize: 12, color: C.onSurfaceMuted, marginBottom: 8 }}
-              data-testid="data-timestamp"
-            >
-              Price data as of {new Date(lastFetch).toLocaleString()}
-            </div>
-          )}
+          <PriceDate tickers={tickers} quotes={loadedQuotes} />
           <div style={S.tabs} role="tablist" aria-label="Portfolio views">
             {[
               { id: 'holdings', label: 'Current Holdings' },

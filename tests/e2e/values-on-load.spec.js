@@ -134,3 +134,46 @@ test.describe('Values on load', () => {
     expect(results.violations).toEqual([]);
   });
 });
+
+test.describe('Price date', () => {
+  const line = page => page.getByTestId('data-timestamp');
+  const OLD = '2026-10-28';
+  const NEW = '2026-12-24';
+
+  test('shows the date the prices were collected', async ({ page }) => {
+    await open(page);
+    await expect(line(page)).toHaveText('Prices collected Oct 28, 2026');
+  });
+
+  test('names the oldest price when dates differ', async ({ page }) => {
+    await open(page, { prices: { TLT: { price: 95, asOf: NEW } } });
+    await expect(line(page)).toHaveText('Prices collected Oct 28, 2026 or later (oldest: SPY)');
+  });
+
+  test('shortens the list when several share the oldest date', async ({ page }) => {
+    await open(page, {
+      tickers: ['SPY', 'TLT', 'GLD', 'EEM'],
+      prices: { GLD: { price: 370, asOf: OLD }, EEM: { price: 50, asOf: NEW } },
+    });
+    await expect(line(page)).toHaveText(
+      'Prices collected Oct 28, 2026 or later (oldest: SPY and 2 more)'
+    );
+  });
+
+  test('labels the analysis time as such, and keeps the price date', async ({ page }) => {
+    await open(page);
+    await page.click('button:has-text("Run Analysis")');
+    await expect(page.getByText(/^Analysis run at \d{1,2}:\d{2}/)).toBeVisible({ timeout: 15000 });
+    await expect(page.getByText(/Last prices|Price data as of/)).toHaveCount(0);
+    await expect(line(page)).toHaveText('Prices collected Oct 28, 2026');
+  });
+});
+
+test.describe('Price date in US Pacific time', () => {
+  test.use({ timezoneId: 'America/Los_Angeles' });
+
+  test('does not slip to the day before', async ({ page }) => {
+    await open(page);
+    await expect(page.getByTestId('data-timestamp')).toHaveText('Prices collected Oct 28, 2026');
+  });
+});
