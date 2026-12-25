@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import { mockPrices } from './helpers/mockPrices.js';
+import { dailyDatesFor, mockPrices } from './helpers/mockPrices.js';
 
 // Hand-computed: 100 SPY @ $600 = $60,000, 200 TLT @ $95 = $19,000, cash $1,000: $80,000.
 const CLOSES = Array.from({ length: 300 }, (_, i) => 100 + Math.sin(i * 0.1) * 5);
@@ -32,6 +32,7 @@ const savedQuote = (ticker, price) => ({
   [`${ticker}|1y`]: {
     ticker,
     closes: CLOSES.map(c => (c * price) / CLOSES[CLOSES.length - 1]),
+    dates: dailyDatesFor(CLOSES.length, '2026-10-01'),
     latestPrice: price,
     asOf: '2026-10-01',
     at: Date.UTC(2026, 9, 1),

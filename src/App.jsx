@@ -29,6 +29,7 @@ import {
   valueByTicker,
   heldTickers,
   unpricedHoldings,
+  alignCloses,
   correlationMatrix,
   riskContribution,
   simulatePerformance,
@@ -282,6 +283,7 @@ export default function App() {
   const runAnalysis = useCallback(async () => {
     setAnalysisState('loading');
     setErrorMsg('');
+    setFailedTicker('');
     try {
       // Other held tickers are priced so they can be valued and sold, but get no target, and a
       // missing price for one does not stop the analysis.
@@ -308,15 +310,14 @@ export default function App() {
 
       const newPrices = {};
       const newVols = {};
-      const newCloses = {};
       for (const r of results) {
         newPrices[r.ticker] =
           priceOverrides[r.ticker] > 0 ? priceOverrides[r.ticker] : r.latestPrice;
         if (!tickers.includes(r.ticker)) continue;
         newVols[r.ticker] = annualizedVol(r.closes);
-        newCloses[r.ticker] = r.closes;
       }
 
+      const newCloses = alignCloses(results.filter(r => tickers.includes(r.ticker)));
       const corr = correlationMatrix(newCloses);
       const weights = ercWeights(newVols, corr);
       const allocation = taxLocationWaterfall(weights, newPrices, accounts, totalValue);

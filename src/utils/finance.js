@@ -11,28 +11,63 @@ const TAX_INEFFICIENCY = {
   VGIT: 10,
   VCIT: 10,
   LQD: 10,
+  VGLT: 10,
+  VGSH: 10,
+  SHY: 10,
+  SHV: 10,
+  BIL: 10,
+  EDV: 10,
+  GOVZ: 10,
+  SCHR: 10,
+  SCHZ: 10,
+  BNDX: 10,
+  EMB: 10,
+  VWOB: 10,
   TIP: 9,
+  SCHP: 9,
+  VTIP: 9,
   // REITs – non-qualified dividends
   VNQ: 9,
   SCHH: 9,
   IYR: 9,
+  VNQI: 9,
   // Commodities – collectibles rate or K-1
   GLD: 8,
   IAU: 8,
   DBC: 8,
   PDBC: 8,
   SLV: 8,
+  GLDM: 8,
+  SIVR: 8,
+  COMT: 8,
+  // Managed futures – mostly ordinary income
+  DBMF: 8,
   // International – foreign tax credit offsets some drag; keep in taxable if needed
   EEM: 4,
   VEA: 4,
   VXUS: 4,
+  VWO: 4,
+  VEU: 4,
+  IEFA: 4,
+  IEMG: 4,
   // Broad equity – qualified divs, LT cap gains
   SPY: 2,
   VTI: 2,
   QQQ: 2,
   VOO: 2,
   IVV: 2,
+  SCHB: 2,
+  VUG: 2,
+  XLK: 2,
   VIG: 3,
+  VTV: 3,
+  DIA: 3,
+  IWM: 3,
+  IJR: 3,
+  VIOV: 3,
+  AVUV: 3,
+  KBWP: 3,
+  XLE: 3,
 };
 
 const ACCOUNT_TYPES = ['Taxable', 'Traditional IRA / 401k', 'Roth IRA'];
@@ -98,11 +133,13 @@ const LOOKBACK_POINTS = { '3mo': 63, '6mo': 126, '1y': 252, '2y': 504 };
 
 async function fetchQuote(ticker, period = '1y') {
   const snap = await loadSnapshot(ticker);
-  const closes = (snap.daily ?? []).slice(-(LOOKBACK_POINTS[period] ?? LOOKBACK_POINTS['1y']));
+  const points = LOOKBACK_POINTS[period] ?? LOOKBACK_POINTS['1y'];
+  const closes = (snap.daily ?? []).slice(-points);
   if (closes.length < 10) throw new Error(`Insufficient history for ${ticker}`);
   return {
     ticker: String(ticker).trim().toUpperCase(),
     closes,
+    dates: snap.dailyDates?.slice(-points),
     latestPrice: closes[closes.length - 1],
     asOf: snap.asOf,
   };
@@ -379,6 +416,30 @@ function dailyReturns(closes) {
     r.push(Math.log(closes[i] / closes[i - 1]));
   }
   return r;
+}
+
+// Quotes -> { ticker: closes[] } on the days every ticker has, so day i is the same day for all.
+// Prices saved before files carried dates can only be lined up by position, which is right only
+// when all of them were collected on the same day.
+function alignCloses(quotes) {
+  const undated = quotes.filter(q => q.dates?.length !== q.closes.length).map(q => q.ticker);
+  if (undated.length > 0) {
+    if (quotes.some(q => q.asOf !== quotes[0].asOf)) {
+      throw new Error(
+        `Saved prices for ${undated.join(', ')} have no dates, so they can't be compared with the others. Try again later, or remove them from your list`
+      );
+    }
+    const shared = Math.min(...quotes.map(q => q.closes.length));
+    return Object.fromEntries(quotes.map(q => [q.ticker, q.closes.slice(-shared)]));
+  }
+  const byDate = quotes.map(q => new Map(q.dates.map((d, i) => [d, q.closes[i]])));
+  const days = (quotes[0]?.dates ?? []).filter(d => byDate.every(m => m.has(d)));
+  if (quotes.length > 0 && days.length < 10) {
+    throw new Error(
+      `Prices for ${quotes.map(q => q.ticker).join(', ')} share only ${days.length} days`
+    );
+  }
+  return Object.fromEntries(quotes.map((q, i) => [q.ticker, days.map(d => byDate[i].get(d))]));
 }
 
 // Pairwise correlation matrix from { ticker: closes[] }.
@@ -839,6 +900,7 @@ export {
   closestTickers,
   dailyReturns,
   correlation,
+  alignCloses,
   correlationMatrix,
   riskContribution,
   simulatePerformance,

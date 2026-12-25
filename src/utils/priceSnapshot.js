@@ -19,14 +19,20 @@ export function buildSnapshot(ticker, dailyChart, monthlyChart, asOf) {
   const monthly = m.timestamps
     .map((ts, i) => ({ date: new Date(ts * 1000).toISOString().slice(0, 7), close: m.closes[i] }))
     .filter(p => p.close != null);
-  const daily = d.closes.filter(c => c != null).slice(-DAILY_POINTS);
+  const daily = d.timestamps
+    .map((ts, i) => ({ date: new Date(ts * 1000).toISOString().slice(0, 10), close: d.closes[i] }))
+    .filter(p => p.close != null)
+    // Yahoo can repeat the latest day (its close, then a live quote): keep the later one.
+    .filter((p, i, all) => p.date !== all[i + 1]?.date)
+    .slice(-DAILY_POINTS);
   if (daily.length < 10 || monthly.length < 10)
     throw new Error(`Insufficient history for ${ticker}`);
   const round = x => Math.round(x * 10000) / 10000;
   return {
     ticker,
     asOf,
-    daily: daily.map(round),
+    daily: daily.map(p => round(p.close)),
+    dailyDates: daily.map(p => p.date),
     monthly: { dates: monthly.map(p => p.date), closes: monthly.map(p => round(p.close)) },
   };
 }
