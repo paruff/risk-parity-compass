@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   EXAMPLE_BALANCES,
   accountBalances,
-  cashAfterTrades,
+  accountChanges,
   generateTrades,
   taxLocationWaterfall,
 } from '../finance';
@@ -85,7 +85,13 @@ describe('figures built on derived balances', () => {
     expect(by.SPY.dollarAmount).toBeCloseTo(20000, 6);
     expect(by.TLT).toMatchObject({ action: 'BUY', shares: 221.05 });
     expect(by.TLT.dollarAmount).toBeCloseTo(21000, 6);
-    expect(cashAfterTrades(holdings, trades).Taxable).toBeCloseTo(0, 6);
+    const [{ rows }] = accountChanges(
+      holdings,
+      accountBalances(holdings, {}, prices),
+      prices,
+      trades
+    );
+    expect(rows.find(r => r.name === 'Cash').after.value).toBe(0);
   });
   it('case 10: the required distribution uses shares and cash', () => {
     // 400 x 600 + 25,000 = 265,000; / 26.5 = 10,000

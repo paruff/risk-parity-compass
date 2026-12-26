@@ -1,12 +1,13 @@
-import { ACCOUNT_TYPES, fmt } from '../utils/finance';
+import { fmt } from '../utils/finance';
 import { C } from '../tokens';
+import AccountChange from '../components/AccountChange';
 import Confetti from '../components/Confetti';
 import ErrorBoundary from '../components/ErrorBoundary';
 
 export default function TradesTab({
   S,
+  accountChanges,
   analysisState,
-  cashLeft = {},
   exportState,
   exportTradesCSV,
   threshold,
@@ -83,6 +84,9 @@ export default function TradesTab({
 
             <div style={S.card}>
               <div style={S.cardTitle}>Rebalancing Trades</div>
+              <div style={{ fontSize: 13, color: C.onSurfaceMuted, marginBottom: 8 }}>
+                Percentages are of your whole portfolio.
+              </div>
               <div style={S.tableWrap}>
                 <table className="sd-table" style={S.table}>
                   <thead>
@@ -132,43 +136,24 @@ export default function TradesTab({
               </div>
             </div>
 
-            {/* Per-account summary */}
-            <div style={S.grid2}>
-              {ACCOUNT_TYPES.map(acct => {
-                const acctTrades = trades.filter(t => t.account === acct);
-                if (acctTrades.length === 0) return null;
-                return (
-                  <div key={acct} style={S.card}>
-                    <div style={S.cardTitle}>{acct}</div>
-                    {acctTrades.map((tr, i) => (
-                      <div
-                        key={i}
-                        style={{
-                          display: 'flex',
-                          justifyContent: 'space-between',
-                          padding: '5px 0',
-                          borderBottom: '1px solid #0f172a',
-                          fontSize: 14,
-                        }}
-                      >
-                        <span>
-                          <span style={S.pill(tr.action.toLowerCase())}>{tr.action}</span>{' '}
-                          <span style={{ fontFamily: 'monospace' }}>{tr.ticker}</span>
-                        </span>
-                        <span style={{ color: C.onSurfaceMuted }}>
-                          {fmt.shares(tr.shares)} sh · {fmt.usd(tr.dollarAmount)}
-                        </span>
-                      </div>
-                    ))}
-                    {cashLeft[acct] != null && (
-                      <div style={{ fontSize: 13, color: C.onSurfaceMuted, marginTop: 6 }}>
-                        Cash after trades: {fmt.usd(cashLeft[acct])}
-                        {cashLeft[acct] < -0.5 && ' (buys exceed cash and sales; add funds)'}
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
+            <div style={S.cardTitle}>Each account, before and after</div>
+            <p style={{ fontSize: 13, color: C.onSurfaceMuted, margin: '4px 0 12px' }}>
+              Percentages are of each account. A single account won&apos;t match your targets: the
+              app puts each fund where it is taxed least, so only your whole portfolio does. Trading
+              costs and taxes are not included.
+            </p>
+            {/* One card per row where two would not fit. */}
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 360px), 1fr))',
+                alignItems: 'start',
+                gap: 12,
+              }}
+            >
+              {accountChanges.map(change => (
+                <AccountChange key={change.account} S={S} change={change} />
+              ))}
             </div>
           </>
         )}

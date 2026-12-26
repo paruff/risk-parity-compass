@@ -22,7 +22,7 @@ src/
   utils/longRun.js        1928-2025 proxy map, proxy portfolio path, rolling metrics on it
   utils/long-run-returns.json  annual returns (Damodaran; CPI via FRED), sources recorded in the file
   utils/rmd-tables.json   versioned IRS Uniform Lifetime Table
-  components/             charts (FanChart, DrawdownBacktestChart, TargetChart, Confetti), ErrorBoundary, Tooltip, RiskContribution, CorrelationMatrix, PerformanceChart, PlanTools
+  components/             charts (FanChart, DrawdownBacktestChart, TargetChart, Confetti), AccountChange, ErrorBoundary, Tooltip, RiskContribution, CorrelationMatrix, PerformanceChart, PlanTools
   mocks/handlers.js       MSW handlers for the price snapshot files
   utils/priceSnapshot.js  loads public/prices/<TICKER>.json; builds snapshots from Yahoo charts
 scripts/update-prices.mjs  server-side snapshot refresh (npm run prices:update)

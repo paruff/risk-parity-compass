@@ -128,7 +128,7 @@ test.describe('Holdings outside the ticker list', () => {
     await open(page, { held: { VNQ: 40 } });
     await analyse(page);
     await page.getByRole('tab', { name: /^Trades/ }).click();
-    const row = page.locator('#panel-trades tr', { hasText: 'VNQ' });
+    const row = page.locator('#panel-trades table').first().locator('tr', { hasText: 'VNQ' });
     await expect(row).toContainText('SELL');
     await expect(row).toContainText('40.00');
     await expect(row).toContainText('Taxable');
@@ -140,8 +140,12 @@ test.describe('Holdings outside the ticker list', () => {
     await analyse(page);
     await expect(also(page)).toContainText('No price, counted as $0');
     await page.getByRole('tab', { name: /^Trades/ }).click();
-    await expect(page.locator('#panel-trades tr', { hasText: 'SPY' }).first()).toBeVisible();
-    await expect(page.locator('#panel-trades tr', { hasText: 'XYZ' })).toHaveCount(0);
+    await expect(
+      page.locator('#panel-trades table').first().locator('tr', { hasText: 'SPY' }).first()
+    ).toBeVisible();
+    await expect(
+      page.locator('#panel-trades table').first().locator('tr', { hasText: 'XYZ' })
+    ).toHaveCount(0);
   });
 
   test('one without a price is not marked in the ticker list', async ({ page }) => {

@@ -423,16 +423,60 @@ function chartTop(rows) {
   return Math.max(1, Math.ceil(Number((largest * 10).toFixed(9)))) / 10;
 }
 
-// Per-account cash left once every trade executes: cash - buys + sells.
-function cashAfterTrades(currentHoldings, trades) {
-  const out = {};
-  for (const [acct, held] of Object.entries(currentHoldings))
-    out[acct] = Math.max(0, held[CASH] ?? 0);
-  for (const t of trades) {
-    out[t.account] =
-      (out[t.account] ?? 0) + (t.action === 'BUY' ? -t.dollarAmount : t.dollarAmount);
-  }
-  return out;
+// What each account holds before and after `trades`: [{ account, value, source, rows }], where
+// `balances` is what accountBalances returned for the same holdings and prices. A row is
+// { name, trade, before, after }, each side { shares, value, weight } with weight a share of the
+// account. Cash and typed balances have no shares; a holding with no price has null value and
+// weight. Largest after the trades first, then largest before, then unpriced, then cash.
+function accountChanges(currentHoldings, balances, prices, trades) {
+  // Exact dollars leave traces such as -1e-12 where nothing is left, which would show as "-0.00".
+  const settle = dollars => (Math.abs(dollars) < 0.005 ? 0 : dollars);
+  const cents = dollars => Math.round(dollars * 100);
+
+  return ACCOUNT_TYPES.flatMap(account => {
+    const { balance, source } = balances[account];
+    const held = source === 'shares' ? currentHoldings[account] : {};
+    const own = trades.filter(t => t.account === account);
+    const share = value => (balance > 0 ? value / balance : 0);
+
+    const rows = [...new Set([...heldTickers({ [account]: held }), ...own.map(t => t.ticker)])].map(
+      name => {
+        const shares = held[name] ?? 0;
+        const price = prices[name];
+        if (!price) {
+          const same = { shares, value: null, weight: null };
+          return { name, trade: null, before: same, after: same };
+        }
+        const t = own.find(x => x.ticker === name);
+        const side = (n, value) => ({ shares: n, value, weight: share(value) });
+        const before = side(shares, shares * price);
+        if (!t) return { name, trade: null, before, after: before };
+        const value = settle(
+          before.value + (t.action === 'BUY' ? t.dollarAmount : -t.dollarAmount)
+        );
+        const trade = { action: t.action, shares: t.shares };
+        return { name, trade, before, after: side(value / price, value) };
+      }
+    );
+    rows.sort(
+      (a, b) =>
+        (a.after.value === null) - (b.after.value === null) ||
+        cents(b.after.value) - cents(a.after.value) ||
+        cents(b.before.value) - cents(a.before.value)
+    );
+
+    // Money the trades draw on: cash beside shares, or all of a typed or example balance.
+    const money = source === 'shares' ? holdingsValue(held).cash : balance;
+    const names = { shares: 'Cash', typed: 'Typed balance', example: 'Example balance' };
+    if (money > 0) {
+      const left = settle(
+        own.reduce((m, t) => m + (t.action === 'BUY' ? -t.dollarAmount : t.dollarAmount), money)
+      );
+      const side = value => ({ value, weight: share(value) });
+      rows.push({ name: names[source], trade: null, before: side(money), after: side(left) });
+    }
+    return rows.length > 0 ? [{ account, value: balance, source, rows }] : [];
+  });
 }
 
 // ─── CORRELATION ─────────────────────────────────────────────────────────────
@@ -938,7 +982,7 @@ export {
   positionDrift,
   targetRows,
   chartTop,
-  cashAfterTrades,
+  accountChanges,
   COMMON_ETFS,
   TAX_INEFFICIENCY,
   ACCOUNT_TYPES,

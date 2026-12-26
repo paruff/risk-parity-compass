@@ -33,7 +33,9 @@ test.describe('Cash tracking', () => {
     await page.click('button:has-text("Run Analysis")');
     await expect(page.locator('text=Risk Parity Weights')).toBeVisible({ timeout: 15000 });
     await page.click('button:has-text("Trades")');
-    await expect(page.locator('text=/Cash after trades: -?\\$[\\d,.]+/').first()).toBeVisible();
+    await expect(page.getByTestId('account-change').locator('tr', { hasText: 'Cash' })).toHaveText(
+      /^Cash\s*\$50,000 · 100\.0%\s*\$0\.00 · 0\.0%$/
+    );
   });
 
   test('shows no target drift before an analysis', async ({ page }) => {
