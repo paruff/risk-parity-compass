@@ -1,6 +1,7 @@
 // Versioned persistence, plan export/import, backup reminder.
 import { ACCOUNT_TYPES, LOOKBACK_OPTIONS } from './finance';
 import { cleanHistory, isDay, NO_HISTORY } from './history';
+import { cleanLots, SELL_FIRST } from './lots';
 import { TICKER } from './priceSnapshot';
 
 const PREFIX = 'rpcompass_';
@@ -144,6 +145,16 @@ export function cleanManualPrices(value) {
   );
 }
 
+// Purchase lots and the two choices saved with them. What can't be read is left out.
+function cleanLotFields(saved) {
+  const fields = { ...saved };
+  const { lots, dropped } = cleanLots(saved.lots);
+  if (saved.lots !== undefined) fields.lots = lots;
+  if (!SELL_FIRST.includes(saved.sellFirst)) delete fields.sellFirst;
+  if (saved.lotsToCheck !== true) delete fields.lotsToCheck;
+  return { fields, dropped };
+}
+
 const isScenario = x =>
   isObject(x) && x.tickers && (x.name === undefined || isText(x.name)) && !invalidField(x);
 
@@ -212,8 +223,10 @@ export function loadSaved() {
   const parts = [];
 
   if (stateText && !isObject(parse(stateText))) parts.push('saved plan');
-  const { fields: state, bad } = repair(loadState());
+  const { fields, bad } = repair(loadState());
   parts.push(...bad.map(k => PART_NAMES[k]));
+  const { fields: state, dropped } = cleanLotFields(fields);
+  if (dropped > 0) parts.push('purchase lots');
 
   const found = loadScenarios();
   const scenarios = found.map(x => (isObject(x) ? repair(x).fields : x)).filter(isScenario);
@@ -262,6 +275,7 @@ export const damagedFile = ({ state, scenarios, history }) =>
     2
   );
 
+// `lots` is null when the file has none that can be read. Damaged lots never block the import.
 export function importPlan(json) {
   let doc;
   try {
@@ -283,10 +297,18 @@ export function importPlan(json) {
   if (!Array.isArray(scenarios) || !scenarios.every(isScenario)) {
     throw new Error('Plan scenarios are not valid.');
   }
-  const state = { ...s, schemaVersion: SCHEMA_VERSION };
+  const { fields, dropped } = cleanLotFields(s);
+  const { lots = {}, ...rest } = fields;
+  const state = { ...rest, schemaVersion: SCHEMA_VERSION };
   if (s.manualPrices !== undefined) state.manualPrices = cleanManualPrices(s.manualPrices);
   const { values } = cleanHistory(doc.history).history;
-  return { state, scenarios, history: values.length > 0 ? { ...NO_HISTORY, values } : null };
+  return {
+    state,
+    scenarios,
+    history: values.length > 0 ? { ...NO_HISTORY, values } : null,
+    lots: Object.keys(lots).length > 0 ? lots : null,
+    lotsDropped: dropped,
+  };
 }
 
 export function storageBytes() {

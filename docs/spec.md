@@ -22,6 +22,7 @@ src/
   utils/longRun.js        1928-2025 proxy map, proxy portfolio path, rolling metrics on it
   utils/long-run-returns.json  annual returns (Damodaran; CPI via FRED), sources recorded in the file
   utils/history.js        value on the dates the app was used: build, add, split a change, check saved data
+  utils/lots.js           purchase lots: check, compare with shares held, gain or loss of a sale
   utils/rmd-tables.json   versioned IRS Uniform Lifetime Table
   components/             charts (FanChart, DrawdownBacktestChart, TargetChart, ValueHistory, Confetti), AccountChange, ErrorBoundary, Tooltip, RiskContribution, CorrelationMatrix, PerformanceChart, PlanTools
   mocks/handlers.js       MSW handlers for the price snapshot files
@@ -30,7 +31,7 @@ scripts/update-prices.mjs  server-side snapshot refresh (npm run prices:update)
 tests/e2e/                Playwright with route-intercepted snapshot mocks (tests/e2e/helpers/mockPrices.js)
 ```
 
-Persistence keys: `rpcompass_state`, `rpcompass_scenarios`, `rpcompass_pricecache` (schemaVersion 2), and `rpcompass_history`, the portfolio's value on the dates the app was used, kept apart so that damage to one cannot affect the other. Saved data is checked before the first render, by the same rules as an imported plan: a damaged part is repaired or replaced by its default, the app says so, and the original text is kept under `rpcompass_damaged`. Legacy `shannonsdemon_*` keys and plan files with `app: "shannonsdemon"` are read for migration only. Plan files export `app: "risk-parity-compass"`, and carry the saved values of the history. An imported history never replaces the browser's unless the user chooses it, and an unreadable one never blocks the import.
+Persistence keys: `rpcompass_state`, `rpcompass_scenarios`, `rpcompass_pricecache` (schemaVersion 2), and `rpcompass_history`, the portfolio's value on the dates the app was used, kept apart so that damage to one cannot affect the other. Saved data is checked before the first render, by the same rules as an imported plan: a damaged part is repaired or replaced by its default, the app says so, and the original text is kept under `rpcompass_damaged`. Purchase lots (`lots`, `sellFirst`, `lotsToCheck`) are part of the saved plan and never of a scenario. Legacy `shannonsdemon_*` keys and plan files with `app: "shannonsdemon"` are read for migration only. Plan files export `app: "risk-parity-compass"`, and carry the saved values of the history. An imported history never replaces the browser's unless the user chooses it, and an unreadable one never blocks the import.
 
 ## 2. Requirements
 
@@ -51,6 +52,7 @@ Moved to [`prd.md`](prd.md). Section numbers here are kept because other files c
 11. **Comparison sign convention:** difference = template − current (positive = template has more).
 12. **Account balance:** `Σ shares × price + cash` when the account holds any shares or cash; otherwise the typed balance. Held tickers with no price count as 0 and are always listed beside the total.
 13. **Change in value between two saved dates:** from prices = `Σ earlier shares × (later price − earlier price)`; from holdings = the rest of the change. Over a longer period, each part is the sum of its steps.
+14. **Gain on a sale from lots:** `Σ shares sold × price − lot cost × (shares sold ÷ lot shares)`, taking lots oldest first or highest cost per share first. Long-term from the day after the purchase's anniversary; for a purchase on the last day of a month, from the first of the next month. No figure when lots are missing or exceed the shares held; when they cover only some, the figure is for those and the rest are counted beside it.
 
 ## 4. Testing requirements
 
