@@ -376,7 +376,7 @@ test.describe('Value history in plan files', () => {
     await open(page, { held: { ...HELD, CASH: 6000 }, values: [FIRST] });
     await expect.poll(() => dates(page)).toEqual([FIRST.date, TODAY]);
     const before = await stored(page);
-    await expect(page.getByText('Includes your value history.')).toBeVisible();
+    await expect(page.getByText('Includes your value history and purchase lots.')).toBeVisible();
     const [download] = await Promise.all([
       page.waitForEvent('download'),
       page.getByRole('button', { name: 'Export plan' }).click(),

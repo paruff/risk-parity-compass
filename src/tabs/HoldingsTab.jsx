@@ -22,6 +22,7 @@ export default function HoldingsTab({
   noPrice,
   prices,
   pricesLoading,
+  purchaseLots,
   reviewEdit,
   targetWeights,
   tickers,
@@ -179,6 +180,7 @@ export default function HoldingsTab({
                 onChange={e => updateHolding(acct, CASH, e.target.value)}
               />
             </div>
+            {acct === 'Taxable' && purchaseLots}
           </div>
         ))}
 

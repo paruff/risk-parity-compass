@@ -29,7 +29,7 @@
 
 ## Features Not Yet Implemented
 - **RMDs are implemented** (IRS Uniform Lifetime Table, versioned); they cover Traditional IRA/401k only and assume the account owner's own age.
-- **Tax-loss and tax-gain harvesting** — the app stores no purchase dates or cost basis, so it cannot show gains or losses, harvesting candidates or wash sales. Suggested sales in a taxable account may realise a gain, and suggested purchases in any account may cause a wash sale.
+- **Tax-loss and tax-gain harvesting** — you can record purchase dates and costs for the taxable account, but the app does not use them yet, so it cannot show gains or losses, harvesting candidates or wash sales. Suggested sales in a taxable account may realise a gain, and suggested purchases in any account may cause a wash sale.
 - **Roth conversion optimization** — you can enter a yearly conversion amount in bracket-fill mode and it is capped to the unused bracket room, but the app does not recommend an amount, model the tax paid on it, or look across years.
 - **Social Security optimization** — claiming strategy (when to claim) is not modeled.
 - **PDF export** — "Download PDF" opens the browser print dialog (print stylesheet, light background); choose "Save as PDF". No PDF library is bundled.

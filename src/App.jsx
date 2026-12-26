@@ -7,6 +7,7 @@ import ExampleNotice, { keepButtonId } from './components/ExampleNotice';
 import JumpWarning from './components/JumpWarning';
 import PriceDate from './components/PriceDate';
 import ValueHistory from './components/ValueHistory';
+import PurchaseLots from './components/PurchaseLots';
 
 function useMediaQuery(query) {
   const [matches, setMatches] = useState(() => window.matchMedia(query).matches);
@@ -175,6 +176,16 @@ export default function App() {
     () => saved.currentHoldings ?? Object.fromEntries(ACCOUNT_TYPES.map(a => [a, {}]))
   );
 
+  // ── What was paid for shares in the taxable account (see utils/lots.js)
+  const [lots, setLots] = useState(saved.lots ?? {});
+  const [sellFirst, setSellFirst] = useState(saved.sellFirst ?? 'oldest');
+  // True while an imported plan without lots leaves it open whether these belong to its holdings.
+  const [lotsToCheck, setLotsToCheck] = useState(saved.lotsToCheck ?? false);
+  const updateLots = next => {
+    setLots(next);
+    if (Object.keys(next).length === 0) setLotsToCheck(false);
+  };
+
   // ── Analysis results
   const [analysisState, setAnalysisState] = useState('idle'); // idle | loading | done | error
   const [errorMsg, setErrorMsg] = useState('');
@@ -252,6 +263,9 @@ export default function App() {
       examplesToCheck,
       currentHoldings,
       manualPrices,
+      lots,
+      sellFirst,
+      lotsToCheck,
       retirement,
       selectedTemplateId,
       extraTemplateIds,
@@ -268,6 +282,9 @@ export default function App() {
     examplesToCheck,
     currentHoldings,
     manualPrices,
+    lots,
+    sellFirst,
+    lotsToCheck,
     retirement,
     selectedTemplateId,
     extraTemplateIds,
@@ -844,6 +861,9 @@ export default function App() {
     examplesToCheck,
     currentHoldings,
     manualPrices,
+    lots,
+    sellFirst,
+    lotsToCheck,
     retirement,
     selectedTemplateId,
     extraTemplateIds,
@@ -861,7 +881,8 @@ export default function App() {
   };
 
   const importPlanText = text => {
-    const { state, scenarios: imported, history: theirs } = importPlan(text); // throws on invalid input
+    const plan = importPlan(text); // throws on invalid input
+    const { state, scenarios: imported, history: theirs } = plan;
     setJump(null); // its Undo was for the plan being replaced
     if (state.tickers) {
       setTickers(state.tickers);
@@ -879,6 +900,11 @@ export default function App() {
     const mustChoose = theirs !== null && history.values.length > 0;
     setFileHistory(mustChoose ? theirs : null);
     setHistory(h => (theirs && !mustChoose ? theirs : { ...h, paused: true }));
+    // The same goes for lots, which would give wrong gains for them.
+    const askAboutLots = plan.lots === null && Object.keys(lots).length > 0;
+    if (plan.lots) setLots(plan.lots);
+    setLotsToCheck(askAboutLots || (plan.lots !== null && state.lotsToCheck === true));
+    if (state.sellFirst) setSellFirst(state.sellFirst);
     if (state.manualPrices) setManualPrices(state.manualPrices);
     if (state.retirement) setRetirement(r => ({ ...r, ...state.retirement }));
     setPrefs(p => ({ ...p, ...noticePrefs(state) }));
@@ -887,7 +913,7 @@ export default function App() {
     if (state.extraTemplateIds) setExtraTemplateIds(state.extraTemplateIds);
     if (state.comparisonMode !== undefined) setComparisonMode(state.comparisonMode);
     if (imported.length) persistScenarios(imported);
-    return { mustChoose };
+    return { mustChoose, askAboutLots, lotsDropped: plan.lotsDropped };
   };
 
   const persistScenarios = ns => {
@@ -1658,6 +1684,24 @@ export default function App() {
               balances={balances}
               currentHoldings={currentHoldings}
               handlePaste={handlePaste}
+              purchaseLots={
+                <PurchaseLots
+                  S={S}
+                  lots={lots}
+                  held={Object.fromEntries(
+                    Object.entries(currentHoldings.Taxable ?? {}).filter(
+                      ([t, n]) => t !== CASH && n > 0
+                    )
+                  )}
+                  today={localDay()}
+                  asking={lotsToCheck}
+                  onChange={updateLots}
+                  onAnswer={keep => {
+                    if (!keep) setLots({});
+                    setLotsToCheck(false);
+                  }}
+                />
+              }
               valueHistory={
                 <ValueHistory
                   S={S}
