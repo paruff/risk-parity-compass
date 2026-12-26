@@ -87,6 +87,45 @@ describe('loadSaved', () => {
     });
   });
 
+  it('returns good lots unchanged, and drops only damaged ones', () => {
+    const lots = {
+      SPY: [
+        { bought: '2019-03-15', shares: 40, cost: 11_200 },
+        { bought: '2026-08-10', shares: 60, cost: 38_400 },
+      ],
+    };
+    const state = { currentHoldings: HELD, lots, sellFirst: 'highest', lotsToCheck: true };
+    put(STATE, state);
+    expect(loadSaved()).toMatchObject({ state, damage: null });
+
+    const raw = JSON.stringify({ ...state, lots: { SPY: [...lots.SPY, { shares: 'x' }] } });
+    put(STATE, raw);
+    const { state: mended, damage } = loadSaved();
+    expect(mended).toEqual(state);
+    expect(damage).toMatchObject({ parts: ['purchase lots'], state: raw });
+  });
+
+  it('keeps lots when the holdings are damaged', () => {
+    const lots = { SPY: [{ bought: '2019-03-15', shares: 40, cost: 11_200 }] };
+    put(STATE, { currentHoldings: { Taxable: { SPY: 'x', TLT: 5 } }, lots });
+    const { state, damage } = loadSaved();
+    expect(state).toEqual({ currentHoldings: { Taxable: { TLT: 5 } }, lots });
+    expect(damage.parts).toEqual(['holdings']);
+  });
+
+  it('ignores a choice of order it does not know', () => {
+    put(STATE, { sellFirst: 'x', lotsToCheck: 'x' });
+    expect(loadSaved()).toMatchObject({ state: {}, damage: null });
+    expect(loadSaved().state).not.toHaveProperty('sellFirst');
+    expect(loadSaved().state).not.toHaveProperty('lotsToCheck');
+  });
+
+  it('ignores lots inside a scenario', () => {
+    put(SCENARIOS, [{ name: 'a', timestamp: 1, tickers: ['TLT'], lots: { SPY: ['x'] } }]);
+    expect(loadSaved().damage).toBeNull();
+    expect(loadSaved().scenarios).toHaveLength(1);
+  });
+
   it('keeps the history when only the plan is damaged', () => {
     const history = {
       values: [{ date: '2026-12-26', held: {}, cash: 5, typed: 0 }],

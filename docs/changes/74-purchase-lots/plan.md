@@ -29,8 +29,8 @@ Lots can be entered from PR 2 but show no gains until PR 4. Until then the secti
   | Function | Returns |
   |---|---|
   | `isLongTerm(bought, sold)` | Whether the sale is long-term, by the spec's date rule |
-  | `isLot(lot, today)` | Whether a lot can be used: a real date not after today, more than 0 shares, cost of $0 or more |
-  | `cleanLots(raw, today)` | `{ lots, dropped }`: readable lots, oldest first, and how many were left out |
+  | `isLot(lot)` | Whether a lot can be used: a real date, more than 0 shares, cost of $0 or more. The form and the paste also refuse a date after today. Saved lots are not checked for that, because a trip across time zones could make a good lot look damaged |
+  | `cleanLots(raw)` | `{ lots, dropped }`: readable lots, oldest first, and how many were left out |
   | `compareLots(lots, shares)` | `{ covered, status }`; `status` is `none`, `match`, `fewer` or `more`, and a difference under 0.01 share is a match |
   | `saleGain(lots, { sold, held, price, today, sellFirst })` | `{ status, long, short, total, known, missing }`; `status` is `known`, `partial`, `none` or `more`, and the figures are `null` for the last two |
   | `totalGains(sales)` | Long-term, short-term and overall sums, and how many sales are unknown or partial |
@@ -45,7 +45,7 @@ Lots can be entered from PR 2 but show no gains until PR 4. Until then the secti
   | Lots with an equal cost per share, highest first | The older is sold first |
   | Lots of 99.995 against 100 shares, all sold | A match; no missing shares reported |
   | A cost of $0 | The whole sale is a gain |
-  | Damaged lots: text shares, a future date, a cost below $0, a bad ticker, not a list | Dropped and counted; the rest kept, in order |
+  | Damaged lots: text shares, a day that doesn't exist, a cost below $0, a bad ticker, not a list | Dropped and counted; the rest kept, in order |
 
 - [ ] `storage.js`: a damaged lot is named "purchase lots" on load. `importPlan` never fails because of lots; it returns `lots` cleaned, or `null` when the file has none, and the number dropped. Tests: no lots; damaged lots with holdings intact; damaged holdings with lots intact; an export and import that gives the same lots; a scenario with lots in it, which are ignored.
 - [ ] Commit: `feat: add calculations and storage for purchase lots`

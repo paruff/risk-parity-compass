@@ -87,7 +87,30 @@ describe('export / import', () => {
       state: { schemaVersion: 2, tickers: ['SPY'] },
       scenarios: [{ name: 'a', tickers: ['TLT'] }],
       history: null,
+      lots: null,
+      lotsDropped: 0,
     });
+  });
+
+  const SPY = [{ bought: '2019-03-15', shares: 40, cost: 11_200 }];
+
+  it('round-trips purchase lots, and the order to sell them in', () => {
+    const out = importPlan(exportPlan({ lots: { SPY }, sellFirst: 'highest', lotsToCheck: true }));
+    expect(out).toMatchObject({ lots: { SPY }, lotsDropped: 0 });
+    expect(out.state).toEqual({ schemaVersion: 2, sellFirst: 'highest', lotsToCheck: true });
+  });
+
+  it.each([
+    ['none', {}, null, 0],
+    ['an empty list of lots', { lots: {} }, null, 0],
+    ['one damaged lot', { lots: { SPY: [...SPY, { shares: 'x' }] } }, { SPY }, 1],
+    ['only damaged lots', { lots: { SPY: [5] } }, null, 1],
+    ['lots that are text', { lots: 'x' }, null, 1],
+    ['an unknown order', { lots: { SPY }, sellFirst: 5 }, { SPY }, 0],
+  ])('imports the plan when the file has: %s', (_, saved, lots, lotsDropped) => {
+    const out = importPlan(exportPlan({ tickers: ['SPY'], ...saved }));
+    expect(out).toMatchObject({ lots, lotsDropped });
+    expect(out.state).toEqual({ schemaVersion: 2, tickers: ['SPY'] });
   });
 
   // 100 x 600 + 200 x 95 + 100 x 90 + 1,000 = $89,000, and $95,700 (docs/changes/73).
