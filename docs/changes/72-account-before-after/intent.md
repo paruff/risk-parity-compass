@@ -1,6 +1,6 @@
 # Intent: see what each account holds before and after the trades
 
-**Status:** Draft
+**Status:** Accepted
 **Issue:** [#72](https://github.com/paruff/risk-parity-compass/issues/72)
 
 ## Problem
@@ -37,8 +37,8 @@ For each account, I can see the shares, value and weight of everything in it, in
 - Readable on a phone without sideways scrolling, and changes are never shown by colour alone.
 - Gains, losses and tax on each sale are [#74](https://github.com/paruff/risk-parity-compass/issues/74).
 
-## Open questions
+## Questions, answered by the owner on 2026-12-26
 
-- **Weight of what?** Suggested: the account, so each account adds up to 100%. The trade list keeps showing weights of the whole portfolio, so both need clear labels, with a line explaining that single accounts won't match the targets.
-- **An account with only a typed balance:** the app doesn't know what is in it, but still suggests buying funds with the full amount. Suggested: before is one row, "Typed balance"; after is the funds bought, with a note that this assumes the whole balance is available to invest.
-- **Where does it go?** Suggested: in place of the account cards under the trade list, which repeat the same trades. Every account worth something gets a card, even one with no trades. When no trades are needed, the tab keeps its current message and shows no cards.
+- **Weight of what:** the account, so each account adds up to 100%. The trade list keeps showing weights of the whole portfolio, so both are clearly labelled, with a line explaining that single accounts won't match the targets.
+- **An account with only a typed balance:** before is one row, "Typed balance"; after is the funds bought, with a note that this assumes the whole balance is available to invest.
+- **Where it goes:** in place of the account cards under the trade list, which repeat the same trades. Every account worth something gets a card, even one with no trades. When no trades are needed, the tab keeps its current message and shows no cards.
