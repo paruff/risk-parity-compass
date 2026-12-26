@@ -48,7 +48,7 @@ npm run preview # preview the build on http://localhost:4173/risk-parity-compass
 1. **Assets** — enter tickers (comma-separated), pick a volatility lookback, set a rebalance threshold
 2. **Holdings** — enter the shares and cash you own in each account. The app works out what each account is worth from them; type a balance only for an account with no shares or cash. If an older plan still holds one of the app's starting example balances, the app asks once whether it is yours
 3. **See what you own** — values follow as you type, before any analysis. A holding with no price counts as $0, and the total says so; you can type a price for it. If a change moves an account by more than 20%, the app points it out and offers Undo
-4. **Run Analysis** — computes targets and generates trades
+4. **Run Analysis** — computes targets and generates trades. A chart on the Risk Parity Targets tab shows each holding against its target, furthest first
 5. **Retirement** — enter spend, horizon, inflation, birth year and any Social Security or pension income, then run the projection
 
 State persists in `localStorage` under `rpcompass_*` keys (schemaVersion 2). Data saved under the old `shannonsdemon_*` keys (the project's former name) is migrated on first load and left in place as a backup; plan files exported under the old name still import. If saved data is damaged, the app keeps what it can read, uses defaults for the rest, tells you which parts, and lets you download the original.

@@ -305,7 +305,7 @@ The radius never exceeds 10px on a rectangle. Nothing is fully circular except p
 
 **Metric cards.** A 24px value over a 12px muted label. At most four per row on desktop, two on tablet, one on mobile.
 
-**Charts.** Hand-rolled SVG, no chart library. Series colours come from the accent family; the fan chart uses opacity steps of `primary`; the drawdown chart uses `negative` for underwater area and `positive` for recovery.
+**Charts.** Hand-rolled SVG, no chart library. Series colours come from the accent family; the fan chart uses opacity steps of `primary`; the drawdown chart uses `negative` for underwater area and `positive` for recovery. The target chart draws plain elements on one shared scale: `negative` over target, `positive` under, `on-surface-muted` where there is no target, and an `on-surface-strong` target line edged with `surface`. Each bar's figures are written above it.
 
 ## Do's and Don'ts
 

@@ -339,6 +339,17 @@ export default function App() {
   const currentValueByTicker = valueByTicker(currentHoldings, displayPrices);
   // Kept with each projection, to tell when what is on screen no longer matches it.
   const retirementInputs = JSON.stringify({ retirement, accountValues });
+  // Typed or example money in the total, which is in no holding the app knows. Never both kinds.
+  const uninvestedAccounts = Object.values(balances).filter(b =>
+    ['typed', 'example'].includes(b.source)
+  );
+  const uninvested =
+    uninvestedAccounts.length > 0
+      ? {
+          source: uninvestedAccounts[0].source,
+          amount: uninvestedAccounts.reduce((total, b) => total + b.balance, 0),
+        }
+      : null;
   // Only balances in use: shares or cash hide a typed one.
   const exampleQuestions = examplesToCheck.filter(a => balances[a].source === 'typed');
   // Plans saved before balances came from shares can hold a typed figure that says otherwise.
@@ -1604,6 +1615,7 @@ export default function App() {
               tickers={tickers}
               totalValue={totalValue}
               trades={trades}
+              uninvested={uninvested}
               vols={vols}
             />
           )}
