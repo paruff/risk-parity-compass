@@ -1,6 +1,6 @@
 # Spec: see what each account holds before and after the trades
 
-**Status:** Draft
+**Status:** Accepted
 **Intent:** [intent.md](intent.md)
 
 ## Requirements
