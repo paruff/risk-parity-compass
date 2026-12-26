@@ -47,12 +47,15 @@ A balance is typed only for an account with no shares or cash entered.
 | FR-22 | Each account shows the shares, value and share of the account for everything in it, including cash, before and after the suggested trades | O9 | [#72](https://github.com/paruff/risk-parity-compass/issues/72) |
 | FR-22a | Before and after come from the same analysis, and an account is worth the same in both | O7, O9 | [#72](https://github.com/paruff/risk-parity-compass/issues/72) |
 | FR-22b | An account with only a typed or example balance shows that balance before and the funds bought after, and says what this assumes | O7, O9 | [#72](https://github.com/paruff/risk-parity-compass/issues/72) |
+| FR-23 | The portfolio's total is saved as I use the app, at most once per day prices were collected, and shown over time as a chart and a table | O9 | [#73](https://github.com/paruff/risk-parity-compass/issues/73) |
+| FR-23a | Each change is split into what came from prices and what came from changes to my holdings | O7, O9 | [#73](https://github.com/paruff/risk-parity-compass/issues/73) |
+| FR-23b | Example balances, incomplete totals and scenarios are never saved as history | O7, O9 | [#73](https://github.com/paruff/risk-parity-compass/issues/73) |
+| FR-23c | The history stays in the browser and in plan files I export; I can delete one value or all of them | O5 | [#73](https://github.com/paruff/risk-parity-compass/issues/73) |
 
 ## Planned
 
 | ID | Requirement | Outcome | Milestone | Issue |
 |---|---|---|---|---|
-| FR-23 | Portfolio value over time (scope to be settled in its intent) | O9 | [M9](https://github.com/paruff/risk-parity-compass/milestone/10) | [#73](https://github.com/paruff/risk-parity-compass/issues/73) |
 | FR-24 | Purchase lots (date, shares, cost) recorded; each taxable sale shows its gain or loss | O11 | [M10](https://github.com/paruff/risk-parity-compass/milestone/11) | [#74](https://github.com/paruff/risk-parity-compass/issues/74) |
 | FR-25 | Loss-harvesting candidates, with wash-sale warnings across all accounts | O11 | [M10](https://github.com/paruff/risk-parity-compass/milestone/11) | [#75](https://github.com/paruff/risk-parity-compass/issues/75) |
 | FR-26 | Room for gains in the 0% long-term capital-gains bracket | O11 | [M10](https://github.com/paruff/risk-parity-compass/milestone/11) | [#76](https://github.com/paruff/risk-parity-compass/issues/76) |

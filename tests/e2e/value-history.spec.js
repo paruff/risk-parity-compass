@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
+import { readFile } from 'node:fs/promises';
 import { mockPrices } from './helpers/mockPrices.js';
 
 // Case numbers and figures are from docs/changes/73-value-over-time/spec.md.
@@ -209,26 +210,6 @@ test.describe('Value over time', () => {
     await expect(card(page)).not.toContainText('Saving is paused');
   });
 
-  test('pauses after importing a plan', async ({ page }) => {
-    await open(page, { values: [FIRST] });
-    await expect.poll(() => dates(page)).toEqual([FIRST.date, TODAY]);
-    const before = await stored(page);
-    const file = {
-      app: 'risk-parity-compass',
-      schemaVersion: 2,
-      state: { tickers: ['SPY'], currentHoldings: { Taxable: { SPY: 1 } } },
-    };
-    await page.getByLabel('Import plan file').setInputFiles({
-      name: 'plan.json',
-      mimeType: 'application/json',
-      buffer: Buffer.from(JSON.stringify(file)),
-    });
-    await expect(page.getByTestId('total-value')).toHaveText('$620.00');
-    await expect(card(page)).toContainText('Saving is paused');
-    await settle(page);
-    expect(await stored(page)).toEqual(before);
-  });
-
   test('deletes one value, and does not save today again', async ({ page }) => {
     await open(page, { values: [FIRST, SECOND] });
     await showAll(page);
@@ -369,4 +350,153 @@ test.describe('Value over time', () => {
       expect(problems).toEqual([]);
     });
   }
+});
+
+// A plan worth $5,200 at case 1's prices, and what it was worth before: $5,000.
+const THEIRS = { date: '2026-12-01', held: { SPY: [5, 600] }, cash: 2000, typed: 0 };
+const importFile = (page, history, held = { SPY: 5, CASH: 2100 }) =>
+  page.getByLabel('Import plan file').setInputFiles({
+    name: 'plan.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(
+      JSON.stringify({
+        app: 'risk-parity-compass',
+        schemaVersion: 2,
+        state: { tickers: ['SPY'], currentHoldings: { Taxable: held } },
+        history,
+      })
+    ),
+  });
+const press = (page, name) => card(page).getByRole('button', { name }).click();
+const paused = page => card(page).getByText('Saving is paused, because');
+const asking = page => card(page).getByText('each have a value history');
+
+test.describe('Value history in plan files', () => {
+  test('comes back from an exported plan after the browser is cleared', async ({ page }) => {
+    await open(page, { held: { ...HELD, CASH: 6000 }, values: [FIRST] });
+    await expect.poll(() => dates(page)).toEqual([FIRST.date, TODAY]);
+    const before = await stored(page);
+    await expect(page.getByText('Includes your value history.')).toBeVisible();
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByRole('button', { name: 'Export plan' }).click(),
+    ]);
+    const buffer = await readFile(await download.path());
+    await page.evaluate(() => localStorage.clear());
+    await page.reload();
+    await expect(card(page)).not.toContainText('$95,700');
+    await page
+      .getByLabel('Import plan file')
+      .setInputFiles({ name: 'plan.json', mimeType: 'application/json', buffer });
+    await expect(card(page)).toContainText('$95,700 on Dec 26, 2026');
+    await expect(card(page)).toContainText('Up $6,700 since Nov 26, 2026');
+    await settle(page);
+    expect(await stored(page)).toEqual(before);
+    await expect(paused(page)).toHaveCount(0);
+    await expect(asking(page)).toHaveCount(0);
+    // Saving goes on: $1,000 more cash is in today's value.
+    await cash(page).fill('7000');
+    await expect(card(page)).toContainText('$96,700 on Dec 26, 2026');
+  });
+
+  test("pauses, and keeps this browser's, when the file has none", async ({ page }) => {
+    await open(page, { values: [FIRST] });
+    await expect.poll(() => dates(page)).toEqual([FIRST.date, TODAY]);
+    const before = await stored(page);
+    await importFile(page, undefined);
+    await expect(page.getByTestId('total-value')).toHaveText('$5,200');
+    await expect(paused(page)).toBeVisible();
+    await expect(asking(page)).toHaveCount(0);
+    await settle(page);
+    expect(await stored(page)).toEqual(before);
+  });
+
+  test.describe('when both have one', () => {
+    let before;
+    test.beforeEach(async ({ page }) => {
+      await open(page, { values: [FIRST] });
+      await expect.poll(() => dates(page)).toEqual([FIRST.date, TODAY]);
+      before = await stored(page);
+      await importFile(page, { values: [THEIRS] });
+      await expect(page.getByTestId('total-value')).toHaveText('$5,200');
+      await expect(asking(page)).toBeVisible();
+      await settle(page);
+      expect(await stored(page)).toEqual(before);
+    });
+
+    test('says so beside the import button, and in the card', async ({ page }) => {
+      await expect(page.getByText('choose which value history to keep')).toBeVisible();
+      await expect(card(page)).toContainText('This browser: 2 values, latest Dec 26, 2026');
+      await expect(card(page)).toContainText('The file: 1 value, latest Dec 1, 2026');
+      const { violations } = await new AxeBuilder({ page })
+        .include('[data-testid="value-history"]')
+        .analyze();
+      expect(violations).toEqual([]);
+    });
+
+    test("keeps this browser's, still paused", async ({ page }) => {
+      await press(page, "Keep this browser's");
+      await expect(asking(page)).toHaveCount(0);
+      await expect(paused(page)).toBeVisible();
+      await expect(card(page).getByText('Value over time')).toBeFocused();
+      await settle(page);
+      expect(await stored(page)).toEqual(before);
+    });
+
+    test("uses the file's, and goes on saving", async ({ page }) => {
+      await press(page, "Use the file's");
+      await expect(card(page)).toContainText('$5,200 on Dec 26, 2026');
+      // 5 shares x $20 from prices, and $100 more cash.
+      await expect(card(page)).toContainText('Up $200.00 since Dec 1, 2026');
+      await expect(card(page)).toContainText(/From prices\s*\+\$100\.00/);
+      await expect(asking(page)).toHaveCount(0);
+      await expect(paused(page)).toHaveCount(0);
+      await expect.poll(() => dates(page)).toEqual([THEIRS.date, TODAY]);
+    });
+
+    test("keeps this browser's, paused, after a reload without choosing", async ({ page }) => {
+      await page.reload();
+      await expect(paused(page)).toBeVisible();
+      await expect(asking(page)).toHaveCount(0);
+      await settle(page);
+      expect(await stored(page)).toEqual(before);
+    });
+
+    test("drops the first file's when a second file has none", async ({ page }) => {
+      await importFile(page, undefined, { SPY: 1 });
+      await expect(page.getByTestId('total-value')).toHaveText('$620.00');
+      await expect(asking(page)).toHaveCount(0);
+      await expect(paused(page)).toBeVisible();
+      expect(await stored(page)).toEqual(before);
+    });
+  });
+
+  test("stays paused with the file's when a scenario was loaded before choosing", async ({
+    page,
+  }) => {
+    const scenario = {
+      name: 'What if',
+      timestamp: 1,
+      tickers: ['SPY'],
+      currentHoldings: { Taxable: { SPY: 1 } },
+    };
+    await open(page, { values: [FIRST], scenarios: [scenario] });
+    await expect.poll(() => dates(page)).toEqual([FIRST.date, TODAY]);
+    await importFile(page, { values: [THEIRS] });
+    await expect(asking(page)).toBeVisible();
+    await page.getByRole('button', { name: 'Load', exact: true }).click();
+    await expect(page.getByTestId('total-value')).toHaveText('$620.00');
+    await press(page, "Use the file's");
+    await expect(paused(page)).toBeVisible();
+    await settle(page);
+    expect(await stored(page)).toEqual([THEIRS]);
+  });
+
+  test('imports the plan and the readable values of a damaged history', async ({ page }) => {
+    await open(page, { held: {}, plan: { tickers: ['SPY'] } });
+    await importFile(page, { values: [THEIRS, { date: '2026-12-02', held: 'x' }] });
+    await expect(page.getByTestId('total-value')).toHaveText('$5,200');
+    await expect.poll(() => dates(page)).toEqual([THEIRS.date, TODAY]);
+    await expect(paused(page)).toHaveCount(0);
+  });
 });

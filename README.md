@@ -59,7 +59,7 @@ State persists in `localStorage` under `rpcompass_*` keys (schemaVersion 2). Dat
 
 **Data resilience** — the date the prices were collected is shown above the tabs, using the oldest when they differ. If a ticker is missing from the snapshot the app says so and suggests close matches, and you can override a price by hand. The Retirement tab reports the effective history horizon and which ticker limits it.
 
-**Backup and accessibility** — Export plan / Import plan (versioned, validated JSON, includes scenarios); a reminder appears when a backup is over 30 days old or storage is nearly full. Text size (100/115/130%) and high contrast persist.
+**Backup and accessibility** — Export plan / Import plan (versioned, validated JSON, includes scenarios and value history); a reminder appears when a backup is over 30 days old or storage is nearly full. Text size (100/115/130%) and high contrast persist.
 
 ## Data source
 

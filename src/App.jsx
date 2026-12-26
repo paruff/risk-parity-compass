@@ -215,6 +215,12 @@ export default function App() {
     saveHistory(history);
   }, [history]);
   useEffect(() => onHistorySaved(setHistory), []);
+  // An imported plan's history, while the user chooses between it and this browser's. Never saved.
+  const [fileHistory, setFileHistory] = useState(null);
+  const pauseSaving = () => {
+    setHistory(h => ({ ...h, paused: true }));
+    setFileHistory(h => h && { ...h, paused: true });
+  };
 
   // ── Display prefs, backup tracking, stale-price handling
   const [prefs, setPrefs] = useState({
@@ -384,7 +390,7 @@ export default function App() {
   const quoteDate = priceDate(heldTickers(currentHoldings), pricedTickers, loadedQuotes);
   const lookups = lookupKey.split(',').filter(Boolean);
   const notSaving = [
-    ['paused', history.paused],
+    ['paused', history.paused || fileHistory !== null],
     ['loading', lookups.some(t => !(t in loadedQuotes))],
     ['unpriced', noPrice.length > 0],
     ['example', uninvested?.source === 'example'],
@@ -849,13 +855,13 @@ export default function App() {
   const downloadPlan = () => {
     saveFile(
       `risk-parity-compass-plan-${new Date().toISOString().slice(0, 10)}.json`,
-      exportPlan(currentState(), scenarios)
+      exportPlan(currentState(), scenarios, history)
     );
     setLastBackupAt(Date.now());
   };
 
   const importPlanText = text => {
-    const { state, scenarios: imported } = importPlan(text); // throws on invalid input
+    const { state, scenarios: imported, history: theirs } = importPlan(text); // throws on invalid input
     setJump(null); // its Undo was for the plan being replaced
     if (state.tickers) {
       setTickers(state.tickers);
@@ -869,7 +875,10 @@ export default function App() {
     }
     loadedScenario.current = null;
     if (state.currentHoldings) setCurrentHoldings(state.currentHoldings);
-    setHistory(h => ({ ...h, paused: true })); // the holdings may be someone else's
+    // The holdings may be someone else's: never mix them into this browser's history.
+    const mustChoose = theirs !== null && history.values.length > 0;
+    setFileHistory(mustChoose ? theirs : null);
+    setHistory(h => (theirs && !mustChoose ? theirs : { ...h, paused: true }));
     if (state.manualPrices) setManualPrices(state.manualPrices);
     if (state.retirement) setRetirement(r => ({ ...r, ...state.retirement }));
     setPrefs(p => ({ ...p, ...noticePrefs(state) }));
@@ -878,6 +887,7 @@ export default function App() {
     if (state.extraTemplateIds) setExtraTemplateIds(state.extraTemplateIds);
     if (state.comparisonMode !== undefined) setComparisonMode(state.comparisonMode);
     if (imported.length) persistScenarios(imported);
+    return { mustChoose };
   };
 
   const persistScenarios = ns => {
@@ -905,7 +915,7 @@ export default function App() {
   const loadScenario = s => {
     setJump(null);
     const now = { currentHoldings, accounts };
-    if (ownedIn({ ...now, ...s }) !== ownedIn(now)) setHistory(h => ({ ...h, paused: true }));
+    if (ownedIn({ ...now, ...s }) !== ownedIn(now)) pauseSaving();
     setTickers(s.tickers);
     setTickerInput(s.tickers.join(', '));
     if (s.lookback) setLookback(s.lookback);
@@ -1652,6 +1662,15 @@ export default function App() {
                 <ValueHistory
                   S={S}
                   history={history}
+                  fileHistory={fileHistory}
+                  onKeep={() => {
+                    setHistory(h => ({ ...h, paused: true }));
+                    setFileHistory(null);
+                  }}
+                  onUseFile={() => {
+                    setHistory(fileHistory);
+                    setFileHistory(null);
+                  }}
                   notSaving={notSaving}
                   noPrice={noPrice}
                   onResume={() => setHistory(h => ({ ...h, paused: false }))}
