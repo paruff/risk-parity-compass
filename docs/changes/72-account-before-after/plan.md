@@ -1,6 +1,6 @@
 # Plan: see what each account holds before and after the trades
 
-**Status:** Draft
+**Status:** Accepted
 **Spec:** [spec.md](spec.md)
 
 One branch, `feat/72-account-before-after`, and one pull request that delivers the whole issue.
