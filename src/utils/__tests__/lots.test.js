@@ -1,6 +1,15 @@
 import { describe, it, expect } from 'vitest';
 import fc from 'fast-check';
-import { cleanLots, compareLots, isLongTerm, saleGain, totalGains } from '../lots';
+import {
+  cleanLots,
+  compareLots,
+  isLongTerm,
+  readLot,
+  saleGain,
+  totalGains,
+  withLot,
+  withoutLot,
+} from '../lots';
 
 // Case numbers and figures are from docs/changes/74-purchase-lots/spec.md, worked by hand.
 const TODAY = '2026-12-26';
@@ -177,6 +186,56 @@ describe('cleanLots', () => {
     ['text', 'x', 1],
   ])('drops %s', (_, raw, dropped) => {
     expect(cleanLots(raw)).toEqual({ lots: {}, dropped });
+  });
+});
+
+describe('readLot', () => {
+  const typed = { ticker: 'SPY', bought: '2019-03-15', shares: '40', cost: '11200' };
+  const read = change => readLot({ ...typed, ...change }, TODAY);
+
+  it('reads what was typed', () => {
+    expect(read()).toEqual({ ticker: 'SPY', lot: OLD, errors: {} });
+    expect(read({ ticker: ' spy ', shares: '1,040.5', cost: '$11,200.50' })).toEqual({
+      ticker: 'SPY',
+      lot: { bought: '2019-03-15', shares: 1040.5, cost: 11_200.5 },
+      errors: {},
+    });
+    expect(read({ bought: TODAY, cost: '0' }).errors).toEqual({});
+  });
+
+  it.each([
+    ['ticker', ''],
+    ['ticker', 'not a ticker'],
+    ['ticker', 'cash'],
+    ['bought', ''],
+    ['bought', '2026-02-30'],
+    ['bought', '2026-12-27'],
+    ['bought', '0019-03-15'],
+    ['shares', ''],
+    ['shares', '0'],
+    ['shares', '-5'],
+    ['shares', '1.000,50'],
+    ['cost', ''],
+    ['cost', '-1'],
+    ['cost', 'x'],
+  ])('refuses a %s of "%s"', (field, value) => {
+    const { lot, errors } = read({ [field]: value });
+    expect(lot).toBeNull();
+    expect(Object.keys(errors)).toEqual([field]);
+  });
+});
+
+describe('withLot and withoutLot', () => {
+  it('adds in date order, and removes only the lot given', () => {
+    const twin = { ...OLD };
+    const lots = withLot(withLot(withLot({}, 'SPY', NEW), 'SPY', OLD), 'SPY', twin);
+    expect(lots).toEqual({ SPY: [OLD, OLD, NEW] });
+    expect(withoutLot(lots, 'SPY', twin).SPY[0]).toBe(OLD);
+    expect(withoutLot(lots, 'SPY', twin)).toEqual({ SPY: [OLD, NEW] });
+  });
+
+  it('leaves no empty fund behind', () => {
+    expect(withoutLot({ SPY: [OLD], VNQ }, 'SPY', OLD)).toEqual({ VNQ });
   });
 });
 

@@ -23,11 +23,21 @@ export default function PlanTools({ onExport, onImport, backupDue, prefs, setPre
     e.target.value = '';
     if (!file) return;
     try {
-      const { mustChoose } = onImport(await file.text());
+      const { mustChoose, askAboutLots, lotsDropped } = onImport(await file.text());
+      const choices = [
+        mustChoose && 'choose which value history to keep',
+        askAboutLots && 'choose whether to keep your purchase lots',
+      ].filter(Boolean);
+      const lots = lotsDropped === 1 ? '1 purchase lot' : `${lotsDropped} purchase lots`;
       setMsg(
-        mustChoose
-          ? 'Plan imported. On the Current Holdings tab, choose which value history to keep.'
-          : 'Plan imported.'
+        [
+          'Plan imported.',
+          choices.length > 0 && `On the Current Holdings tab, ${choices.join(', and ')}.`,
+          lotsDropped > 0 &&
+            `${lots} could not be read and ${lotsDropped === 1 ? 'was' : 'were'} left out.`,
+        ]
+          .filter(Boolean)
+          .join(' ')
       );
     } catch (err) {
       setMsg(`Import failed: ${err.message}`);
@@ -59,7 +69,7 @@ export default function PlanTools({ onExport, onImport, backupDue, prefs, setPre
         />
       </div>
       <div style={{ fontSize: 13, color: C.onSurfaceMuted, marginTop: 6 }}>
-        Includes your value history.
+        Includes your value history and purchase lots.
       </div>
       <div role="status" style={{ fontSize: 13, color: C.onSurfaceMuted, marginTop: 6 }}>
         {msg}

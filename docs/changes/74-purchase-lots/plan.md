@@ -60,7 +60,7 @@ Lots can be entered from PR 2 but show no gains until PR 4. Until then the secti
 | `tests/e2e/purchase-lots.spec.js` | New |
 | `README.md` | One paragraph |
 
-- [ ] The section uses the same closed-until-opened element as "Show every saved value". It lists funds held in the taxable account or with lots, and opens by itself while the import question is waiting.
+- [ ] The section uses the same closed-until-opened element as "Show every saved value". It lists funds held in the taxable account or with lots. The import question is shown above it, so it can be seen while the section is closed.
 - [ ] Errors in the form are shown beside the box, and nothing is added until they are fixed.
 - [ ] Importing, by the spec's table. `lotsToCheck` is saved, so a reload asks again. A second import with lots clears it.
 - [ ] End-to-end:

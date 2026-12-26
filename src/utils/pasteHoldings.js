@@ -5,6 +5,12 @@ import { TICKER } from './priceSnapshot';
 // 1000, 1,000, $1,000.50 or .5. Anything else, such as 1.000,50, is refused rather than guessed.
 const NUMBER = /^\$?(\d{1,3}(,\d{3})+(\.\d*)?|\d+\.?\d*|\.\d+)$/;
 
+// The number in a cell, or NaN.
+export const amountOf = text => {
+  const amount = text.trim();
+  return NUMBER.test(amount) ? parseFloat(amount.replace(/[$,]/g, '')) : NaN;
+};
+
 function cellsOf(line) {
   const cells = line.includes('\t')
     ? line.split('\t').map(c => c.trim().replace(/^"(.*)"$/, '$1'))
@@ -29,7 +35,7 @@ export function parseHoldings(text) {
     else if (!TICKER.test(ticker)) reason = 'not a ticker';
     else if (!NUMBER.test(amount) || splitNumber) reason = 'not a number';
     if (reason) skipped.push({ line: line.trim().replace(/\t/g, ' '), reason });
-    else rows.push({ account, ticker, shares: parseFloat(amount.replace(/[$,]/g, '')) });
+    else rows.push({ account, ticker, shares: amountOf(amount) });
   });
   return { rows, skipped };
 }

@@ -5,6 +5,7 @@
 // whole lot. Dates are YYYY-MM-DD text.
 import { CASH } from './finance';
 import { isDay } from './history';
+import { amountOf } from './pasteHoldings';
 import { TICKER } from './priceSnapshot';
 
 export const SELL_FIRST = ['oldest', 'highest'];
@@ -105,4 +106,33 @@ export function totalGains(sales) {
     unknown: sales.length - known.length,
     partial: known.filter(s => s.missing > 0).length,
   };
+}
+
+// A lot as typed: { ticker, bought, shares, cost }, all text. `lot` is null when `errors`, by
+// field, says what to correct.
+export function readLot(typed, today) {
+  const ticker = typed.ticker.trim().toUpperCase();
+  const [shares, cost] = [typed.shares, typed.cost].map(amountOf);
+  const { bought } = typed;
+  const errors = {};
+  if (!TICKER.test(ticker) || ticker === CASH) errors.ticker = 'Enter a fund, such as SPY.';
+  if (!isDay(bought)) errors.bought = 'Enter the date you bought it.';
+  else if (bought > today) errors.bought = 'This date is in the future.';
+  else if (bought < '1900') errors.bought = 'Check the year.';
+  if (!(shares > 0)) errors.shares = 'Enter a number above 0.';
+  if (!(cost >= 0)) errors.cost = 'Enter the cost of the whole lot, $0 or more.';
+  const ok = Object.keys(errors).length === 0;
+  return { ticker, lot: ok ? { bought, shares, cost } : null, errors };
+}
+
+export const withLot = (lots, ticker, lot) => ({
+  ...lots,
+  [ticker]: [...(lots[ticker] ?? []), lot].sort(byDate),
+});
+
+// Removes that very lot, not one that only looks the same.
+export function withoutLot(lots, ticker, lot) {
+  const { [ticker]: all = [], ...rest } = lots;
+  const left = all.filter(l => l !== lot);
+  return left.length > 0 ? { ...lots, [ticker]: left } : rest;
 }
