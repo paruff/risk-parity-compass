@@ -1,6 +1,6 @@
 # Plan: example balances never pass as my money
 
-**Status:** Draft
+**Status:** Accepted
 **Spec:** [spec.md](spec.md)
 
 One branch, `feat/120-example-balances`, and one pull request that closes #120.
