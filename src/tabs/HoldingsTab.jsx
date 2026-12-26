@@ -27,6 +27,7 @@ export default function HoldingsTab({
   tickers,
   updateHolding,
   updateManualPrice,
+  valueHistory,
 }) {
   const [edited, setEdited] = useState(() => new Set()); // 'account|ticker' typed this visit
   const [pasted, setPasted] = useState(null); // { rows, skipped } of the last paste
@@ -250,6 +251,7 @@ export default function HoldingsTab({
               ))}
           </div>
         )}
+        {valueHistory}
       </div>
     </ErrorBoundary>
   );

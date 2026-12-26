@@ -30,6 +30,27 @@ export function valueOn(date, { currentHoldings, balances, prices, previous }) {
   return totalOf(value) > 0 ? value : null;
 }
 
+// The latest day a price in use was collected: of what is held, or else of the whole list.
+export function priceDate(held, listed, quotes) {
+  const latest = tickers =>
+    tickers
+      .map(t => quotes[t]?.asOf)
+      .filter(Boolean)
+      .sort()
+      .at(-1);
+  return latest(held) ?? latest(listed) ?? null;
+}
+
+// The ends of a chart of `totals`: round amounts just outside the lowest and highest.
+export function scaleOf(totals) {
+  const [min, max] = [Math.min(...totals), Math.max(...totals)];
+  const step = 10 ** Math.floor(Math.log10(max - min || max / 10));
+  return {
+    low: Math.max(0, (Math.ceil(min / step) - 1) * step),
+    high: (Math.floor(max / step) + 1) * step,
+  };
+}
+
 export function totalOf({ held, cash, typed }) {
   return Object.values(held).reduce((n, [shares, price]) => n + shares * price, cash + typed);
 }

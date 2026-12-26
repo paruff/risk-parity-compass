@@ -6,6 +6,7 @@ import DamageNotice from './components/DamageNotice';
 import ExampleNotice, { keepButtonId } from './components/ExampleNotice';
 import JumpWarning from './components/JumpWarning';
 import PriceDate from './components/PriceDate';
+import ValueHistory from './components/ValueHistory';
 
 function useMediaQuery(query) {
   const [matches, setMatches] = useState(() => window.matchMedia(query).matches);
@@ -69,12 +70,15 @@ import {
   damagedFile,
   saveState,
   saveScenarios,
+  saveHistory,
+  onHistorySaved,
   exportPlan,
   importPlan,
   backupDue,
   getCachedQuote,
   cacheQuote,
 } from './utils/storage';
+import { addValue, clearValues, priceDate, removeValue, valueOn } from './utils/history';
 import { C } from './tokens';
 
 const DEFAULT_TICKERS = ['SPY', 'TLT', 'GLD', 'VNQ', 'EEM'];
@@ -115,6 +119,12 @@ const entered = holdings =>
       .map(([t, n]) => [a, t, n])
       .sort()
   );
+// What a plan says is owned, to tell whether two plans say the same.
+const ownedIn = plan => {
+  const values = accountBalances(plan.currentHoldings, plan.accounts);
+  const typed = ACCOUNT_TYPES.map(a => (values[a].source === 'shares' ? null : values[a].balance));
+  return JSON.stringify([entered(plan.currentHoldings).sort(), typed]);
+};
 // A saved plan needs the one-time notice about balances only if it already holds shares or cash.
 const noticePrefs = plan => ({
   sharesNoticeSeen: entered(plan?.currentHoldings ?? {}).length === 0,
@@ -144,7 +154,8 @@ const activeOverrides = (typed, stale) =>
 export default function App() {
   // ── Saved data, read before the first render: the app saves its state as soon as it opens, so
   // starting from defaults and loading afterwards would save the defaults over it.
-  const [{ state: saved, scenarios: savedScenarios, damage: savedDamage }] = useState(loadSaved);
+  const [{ state: saved, scenarios: savedScenarios, history: savedHistory, damage: savedDamage }] =
+    useState(loadSaved);
   const [damage, setDamage] = useState(savedDamage);
 
   // ── Config state
@@ -197,6 +208,13 @@ export default function App() {
   const [loadedQuotes, setLoadedQuotes] = useState({});
   const [scenarioName, setScenarioName] = useState('');
   const [scenarios, setScenarios] = useState(savedScenarios);
+
+  // ── Value on the dates the app was used (see utils/history.js)
+  const [history, setHistory] = useState(savedHistory);
+  useEffect(() => {
+    saveHistory(history);
+  }, [history]);
+  useEffect(() => onHistorySaved(setHistory), []);
 
   // ── Display prefs, backup tracking, stale-price handling
   const [prefs, setPrefs] = useState({
@@ -278,6 +296,13 @@ export default function App() {
 
   // Listed tickers, then anything else still held (a template may have dropped it from the list).
   const pricedKey = [...new Set([...tickers, ...heldTickers(currentHoldings)])].join(',');
+  // Also what was held at the last saved values: a sale since then is split using its price now.
+  const heldBefore = history.values
+    .slice(-2)
+    .flatMap(v => Object.keys(v.held).filter(t => v.held[t][0] > 0));
+  const lookupKey = [...new Set([...pricedKey.split(','), ...heldBefore])]
+    .filter(Boolean)
+    .join(',');
 
   // ── Debounced ticker validation
   useEffect(() => {
@@ -288,7 +313,7 @@ export default function App() {
       }));
     };
     const timer = setTimeout(async () => {
-      const checks = pricedKey
+      const checks = lookupKey
         .split(',')
         .filter(Boolean)
         .map(async t => {
@@ -304,7 +329,7 @@ export default function App() {
       await Promise.all(checks);
     }, 500);
     return () => clearTimeout(timer);
-  }, [pricedKey, lookback]);
+  }, [lookupKey, lookback]);
 
   // ── Retry countdown
   useEffect(() => {
@@ -355,6 +380,36 @@ export default function App() {
       : null;
   // Only balances in use: shares or cash hide a typed one.
   const exampleQuestions = examplesToCheck.filter(a => balances[a].source === 'typed');
+  // ── Save the total for the latest price date, a moment after it settles
+  const quoteDate = priceDate(heldTickers(currentHoldings), pricedTickers, loadedQuotes);
+  const lookups = lookupKey.split(',').filter(Boolean);
+  const notSaving = [
+    ['paused', history.paused],
+    ['loading', lookups.some(t => !(t in loadedQuotes))],
+    ['unpriced', noPrice.length > 0],
+    ['example', uninvested?.source === 'example'],
+    ['question', exampleQuestions.length > 0],
+    ['empty', !(totalValue > 0)],
+  ].find(([, applies]) => applies)?.[0];
+  const valueNow = notSaving
+    ? null
+    : valueOn(quoteDate, {
+        currentHoldings,
+        balances,
+        prices: {
+          ...Object.fromEntries(lookups.map(t => [t, loadedQuotes[t]?.price])),
+          ...displayPrices,
+        },
+        previous: history.values.filter(v => v.date < quoteDate).at(-1),
+      });
+  const valueKey = JSON.stringify(valueNow);
+  useEffect(() => {
+    const value = JSON.parse(valueKey);
+    if (!value) return;
+    const timer = setTimeout(() => setHistory(h => addValue(h, value)), 1000);
+    return () => clearTimeout(timer);
+  }, [valueKey]);
+
   // Plans saved before balances came from shares can hold a typed figure that says otherwise.
   const showSharesNotice =
     !prefs.sharesNoticeSeen &&
@@ -814,6 +869,7 @@ export default function App() {
     }
     loadedScenario.current = null;
     if (state.currentHoldings) setCurrentHoldings(state.currentHoldings);
+    setHistory(h => ({ ...h, paused: true })); // the holdings may be someone else's
     if (state.manualPrices) setManualPrices(state.manualPrices);
     if (state.retirement) setRetirement(r => ({ ...r, ...state.retirement }));
     setPrefs(p => ({ ...p, ...noticePrefs(state) }));
@@ -848,6 +904,8 @@ export default function App() {
 
   const loadScenario = s => {
     setJump(null);
+    const now = { currentHoldings, accounts };
+    if (ownedIn({ ...now, ...s }) !== ownedIn(now)) setHistory(h => ({ ...h, paused: true }));
     setTickers(s.tickers);
     setTickerInput(s.tickers.join(', '));
     if (s.lookback) setLookback(s.lookback);
@@ -1098,6 +1156,16 @@ export default function App() {
           .sd-change tr { display: grid; grid-template-columns: 1fr 1fr; position: relative; }
           .sd-change th:first-child { grid-column: 1 / -1; border-bottom: none !important; padding-bottom: 0 !important; }
           .sd-change thead th:first-child { position: absolute; width: 1px; height: 1px; padding: 0 !important; overflow: hidden; clip-path: inset(50%); }
+        }
+        .sd-history .sd-cell-label { display: none; }
+        @media (max-width: 800px) {
+          .sd-history thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+          .sd-history tbody tr { display: grid; grid-template-columns: 1fr 1fr; }
+          .sd-history tbody th { grid-column: 1 / -1; }
+          .sd-history tbody th, .sd-history tbody td { text-align: left !important; }
+          .sd-history tbody th, .sd-history tbody td:not(:last-child) { border-bottom: none !important; padding-bottom: 0 !important; }
+          .sd-history tbody td:last-child { grid-column: 1 / -1; }
+          .sd-history .sd-cell-label { display: block; }
         }
         @keyframes sd-fall { to { transform: translateY(110vh) rotate(720deg); opacity: 0; } }
         .sd-confetti { animation: sd-fall 1.6s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
@@ -1580,6 +1648,20 @@ export default function App() {
               balances={balances}
               currentHoldings={currentHoldings}
               handlePaste={handlePaste}
+              valueHistory={
+                <ValueHistory
+                  S={S}
+                  history={history}
+                  notSaving={notSaving}
+                  noPrice={noPrice}
+                  onResume={() => setHistory(h => ({ ...h, paused: false }))}
+                  // Before prices arrive, any value deleted may be the current date's.
+                  onDelete={date => setHistory(h => removeValue(h, date, quoteDate ?? date))}
+                  onDeleteAll={() =>
+                    setHistory(h => clearValues(h, quoteDate ?? h.values.at(-1)?.date))
+                  }
+                />
+              }
               manualPrices={manualPrices}
               needsPrice={needsPrice}
               noPrice={noPrice}

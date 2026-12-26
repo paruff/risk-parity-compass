@@ -6,7 +6,9 @@ import {
   addValue,
   cleanHistory,
   clearValues,
+  priceDate,
   removeValue,
+  scaleOf,
   sinceFirst,
   steps,
   totalOf,
@@ -176,6 +178,29 @@ describe('valueOn', () => {
     ['no price has a date', HELD, {}, null],
   ])('gives nothing to save when %s', (_, holdings, typed, date) => {
     expect(on(date, holdings, FIRST, { typed })).toBeNull();
+  });
+});
+
+describe('priceDate', () => {
+  const quotes = { SPY: { asOf: DAY1 }, TLT: { asOf: DAY2 }, GLD: { asOf: DAY3 }, XYZ: null };
+  it('is the latest date among what is held, not what is only listed', () => {
+    expect(priceDate(['SPY', 'TLT', 'XYZ'], ['GLD'], quotes)).toBe(DAY2);
+  });
+  it('uses the ticker list when nothing held has a date', () => {
+    expect(priceDate(['XYZ'], ['SPY', 'GLD'], quotes)).toBe(DAY3);
+    expect(priceDate([], ['XYZ'], quotes)).toBeNull();
+  });
+});
+
+describe('scaleOf', () => {
+  it.each([
+    [[89000, 95700], 88000, 96000],
+    [[89000, 96500, 95700], 88000, 97000],
+    [[1147700, 1268700], 1100000, 1300000],
+    [[50, 900], 0, 1000],
+    [[80000, 80000], 79000, 81000],
+  ])('%j fits between %d and %d', (totals, low, high) => {
+    expect(scaleOf(totals)).toEqual({ low, high });
   });
 });
 
