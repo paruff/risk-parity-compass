@@ -1,6 +1,6 @@
 // Versioned persistence, plan export/import, backup reminder.
 import { ACCOUNT_TYPES, LOOKBACK_OPTIONS } from './finance';
-import { cleanHistory, isDay } from './history';
+import { cleanHistory, isDay, NO_HISTORY } from './history';
 import { TICKER } from './priceSnapshot';
 
 const PREFIX = 'rpcompass_';
@@ -85,7 +85,8 @@ export function onHistorySaved(callback) {
   return () => window.removeEventListener('storage', listen);
 }
 
-export function exportPlan(state, scenarios = []) {
+// The history goes without its pause and deleted date, which are about this browser.
+export function exportPlan(state, scenarios = [], { values } = NO_HISTORY) {
   return JSON.stringify(
     {
       app: APP_ID,
@@ -93,6 +94,7 @@ export function exportPlan(state, scenarios = []) {
       exportedAt: new Date().toISOString(),
       state: { ...state, schemaVersion: SCHEMA_VERSION },
       scenarios,
+      history: { values },
     },
     null,
     2
@@ -283,7 +285,8 @@ export function importPlan(json) {
   }
   const state = { ...s, schemaVersion: SCHEMA_VERSION };
   if (s.manualPrices !== undefined) state.manualPrices = cleanManualPrices(s.manualPrices);
-  return { state, scenarios };
+  const { values } = cleanHistory(doc.history).history;
+  return { state, scenarios, history: values.length > 0 ? { ...NO_HISTORY, values } : null };
 }
 
 export function storageBytes() {

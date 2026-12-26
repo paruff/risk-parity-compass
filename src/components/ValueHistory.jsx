@@ -195,10 +195,16 @@ function Table({ S, all, onDelete }) {
   );
 }
 
+const extent = ({ values }) =>
+  `${values.length} ${values.length === 1 ? 'value' : 'values'}, latest ${fmt.day(values.at(-1).date)}`;
+
 // The total on each date the app was used, and what changed it.
 export default function ValueHistory({
   S,
   history,
+  fileHistory,
+  onKeep,
+  onUseFile,
   notSaving,
   noPrice,
   onResume,
@@ -228,7 +234,29 @@ export default function ValueHistory({
       <div ref={title} tabIndex={-1} style={{ ...S.cardTitle, outline: 'none' }}>
         Value over time
       </div>
-      {history.paused && (
+      {fileHistory && (
+        <div style={{ ...S.staleBanner, marginBottom: 12 }} role="status" className="sd-noprint">
+          <div>
+            <div>
+              This browser and the plan you imported each have a value history. Choose which one to
+              keep: they can&apos;t be combined. Nothing is saved until you do.
+            </div>
+            <div style={{ marginTop: 6 }}>
+              This browser: {history.values.length > 0 ? extent(history) : 'none'}
+            </div>
+            <div>The file: {extent(fileHistory)}</div>
+          </div>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <button type="button" style={button} onClick={() => thenFocus(onKeep)}>
+              Keep this browser&apos;s
+            </button>
+            <button type="button" style={button} onClick={() => thenFocus(onUseFile)}>
+              Use the file&apos;s
+            </button>
+          </div>
+        </div>
+      )}
+      {history.paused && !fileHistory && (
         <div style={{ ...S.staleBanner, marginBottom: 12 }} role="status" className="sd-noprint">
           <span>Saving is paused, because you loaded a scenario or imported a plan.</span>
           <button type="button" style={button} onClick={() => thenFocus(onResume)}>

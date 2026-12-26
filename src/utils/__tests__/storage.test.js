@@ -12,6 +12,7 @@ import {
   getCachedQuote,
   cacheQuote,
 } from '../storage';
+import { totalOf } from '../history';
 
 // Node's own localStorage global shadows jsdom's; use an in-memory stand-in.
 beforeEach(() => {
@@ -85,7 +86,57 @@ describe('export / import', () => {
     expect(importPlan(json)).toEqual({
       state: { schemaVersion: 2, tickers: ['SPY'] },
       scenarios: [{ name: 'a', tickers: ['TLT'] }],
+      history: null,
     });
+  });
+
+  // 100 x 600 + 200 x 95 + 100 x 90 + 1,000 = $89,000, and $95,700 (docs/changes/73).
+  const values = [
+    {
+      date: '2026-11-26',
+      held: { SPY: [100, 600], TLT: [200, 95], VNQ: [100, 90] },
+      cash: 1000,
+      typed: 0,
+    },
+    {
+      date: '2026-12-06',
+      held: { SPY: [100, 620], TLT: [200, 93], VNQ: [100, 91] },
+      cash: 6000,
+      typed: 0,
+    },
+  ];
+
+  it("exports the saved values, without this browser's pause or deleted date", () => {
+    const json = exportPlan({}, [], { values, paused: true, skipped: '2026-12-26' });
+    expect(JSON.parse(json).history).toEqual({ values });
+  });
+
+  it('imports the saved values, ready to go on saving', () => {
+    const { history } = importPlan(exportPlan({}, [], { values, paused: true, skipped: null }));
+    expect(history).toEqual({ values, paused: false, skipped: null });
+    expect(history.values.map(totalOf)).toEqual([89_000, 95_700]);
+  });
+
+  it('ignores a pause or a deleted date written into a file', () => {
+    const json = JSON.stringify({
+      ...JSON.parse(exportPlan({})),
+      history: { values, paused: true, skipped: '2026-12-26' },
+    });
+    expect(importPlan(json).history).toEqual({ values, paused: false, skipped: null });
+  });
+
+  it.each([
+    ['none', undefined, null],
+    ['null', null, null],
+    ['text', 'x', null],
+    ['no values', { values: [] }, null],
+    ['only unreadable values', { values: [{ date: 'x' }, 5] }, null],
+    ['one unreadable value', { values: [values[0], { ...values[1], cash: 'x' }] }, [values[0]]],
+  ])("imports the plan when the file's history is: %s", (_, history, kept) => {
+    const file = { ...JSON.parse(exportPlan({ tickers: ['SPY'] })), history };
+    const out = importPlan(JSON.stringify(file));
+    expect(out.state.tickers).toEqual(['SPY']);
+    expect(out.history?.values ?? null).toEqual(kept);
   });
 
   it.each([

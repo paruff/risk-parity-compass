@@ -118,6 +118,7 @@ Key `rpcompass_history`:
 - [ ] `exportPlan(state, scenarios, history)` adds `history`, with its values only. `importPlan` returns it cleaned, or `null` when the file has none. A damaged history never blocks the import.
 - [ ] Importing: as the spec's four rules. The file's history is held until the choice is made. A reload before that keeps the browser's.
 - [ ] After "Use the file's", saving continues, because the file's holdings and history belong together. After "Keep this browser's", it stays paused until "These are my holdings".
+- [ ] Loading a different scenario before choosing keeps saving paused after "Use the file's" too, because the holdings on screen are no longer the file's.
 - [ ] End-to-end:
 
   | Test | Expected |

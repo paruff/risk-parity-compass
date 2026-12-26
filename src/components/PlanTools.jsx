@@ -23,8 +23,12 @@ export default function PlanTools({ onExport, onImport, backupDue, prefs, setPre
     e.target.value = '';
     if (!file) return;
     try {
-      onImport(await file.text());
-      setMsg('Plan imported.');
+      const { mustChoose } = onImport(await file.text());
+      setMsg(
+        mustChoose
+          ? 'Plan imported. On the Current Holdings tab, choose which value history to keep.'
+          : 'Plan imported.'
+      );
     } catch (err) {
       setMsg(`Import failed: ${err.message}`);
     }
@@ -53,6 +57,9 @@ export default function PlanTools({ onExport, onImport, backupDue, prefs, setPre
           hidden
           onChange={handleFile}
         />
+      </div>
+      <div style={{ fontSize: 13, color: C.onSurfaceMuted, marginTop: 6 }}>
+        Includes your value history.
       </div>
       <div role="status" style={{ fontSize: 13, color: C.onSurfaceMuted, marginTop: 6 }}>
         {msg}
