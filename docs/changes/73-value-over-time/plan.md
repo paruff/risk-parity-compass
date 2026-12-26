@@ -78,6 +78,7 @@ Key `rpcompass_history`:
 | `DESIGN.md`, `docs/spec.md`, `README.md`, `Known Limitations.md` | The chart; the new key; one sentence on the card; dividends and rough splits |
 
 - [ ] Price date: the latest `asOf` among the prices in use. Tickers in the last saved value are priced too, so that a sale can be split. They appear nowhere else.
+- [ ] Two tabs open: a tab takes over the history another one saves, so that an older tab can't write over it. A test saves from a second tab.
 - [ ] Save one second after the last change, once every price needed has arrived or failed.
 - [ ] Reasons for not saving, in this order: paused, loading, no price, example balances, an example question still open, $0.
 - [ ] `loadScenario` pauses when its holdings or typed balances in use differ from those on screen. `importPlanText` always pauses, until PR 3.

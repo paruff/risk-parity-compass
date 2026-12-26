@@ -23,14 +23,14 @@ src/
   utils/long-run-returns.json  annual returns (Damodaran; CPI via FRED), sources recorded in the file
   utils/history.js        value on the dates the app was used: build, add, split a change, check saved data
   utils/rmd-tables.json   versioned IRS Uniform Lifetime Table
-  components/             charts (FanChart, DrawdownBacktestChart, TargetChart, Confetti), AccountChange, ErrorBoundary, Tooltip, RiskContribution, CorrelationMatrix, PerformanceChart, PlanTools
+  components/             charts (FanChart, DrawdownBacktestChart, TargetChart, ValueHistory, Confetti), AccountChange, ErrorBoundary, Tooltip, RiskContribution, CorrelationMatrix, PerformanceChart, PlanTools
   mocks/handlers.js       MSW handlers for the price snapshot files
   utils/priceSnapshot.js  loads public/prices/<TICKER>.json; builds snapshots from Yahoo charts
 scripts/update-prices.mjs  server-side snapshot refresh (npm run prices:update)
 tests/e2e/                Playwright with route-intercepted snapshot mocks (tests/e2e/helpers/mockPrices.js)
 ```
 
-Persistence keys: `rpcompass_state`, `rpcompass_scenarios`, `rpcompass_pricecache` (schemaVersion 2). Saved data is checked before the first render, by the same rules as an imported plan: a damaged part is repaired or replaced by its default, the app says so, and the original text is kept under `rpcompass_damaged`. Legacy `shannonsdemon_*` keys and plan files with `app: "shannonsdemon"` are read for migration only. Plan files export `app: "risk-parity-compass"`.
+Persistence keys: `rpcompass_state`, `rpcompass_scenarios`, `rpcompass_pricecache` (schemaVersion 2), and `rpcompass_history`, the portfolio's value on the dates the app was used, kept apart so that damage to one cannot affect the other. Saved data is checked before the first render, by the same rules as an imported plan: a damaged part is repaired or replaced by its default, the app says so, and the original text is kept under `rpcompass_damaged`. Legacy `shannonsdemon_*` keys and plan files with `app: "shannonsdemon"` are read for migration only. Plan files export `app: "risk-parity-compass"`.
 
 ## 2. Requirements
 

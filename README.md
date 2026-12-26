@@ -47,7 +47,7 @@ npm run preview # preview the build on http://localhost:4173/risk-parity-compass
 
 1. **Assets** — enter tickers (comma-separated), pick a volatility lookback, set a rebalance threshold
 2. **Holdings** — enter the shares and cash you own in each account. The app works out what each account is worth from them; type a balance only for an account with no shares or cash. If an older plan still holds one of the app's starting example balances, the app asks once whether it is yours
-3. **See what you own** — values follow as you type, before any analysis. A holding with no price counts as $0, and the total says so; you can type a price for it. If a change moves an account by more than 20%, the app points it out and offers Undo
+3. **See what you own** — values follow as you type, before any analysis. A holding with no price counts as $0, and the total says so; you can type a price for it. If a change moves an account by more than 20%, the app points it out and offers Undo. The app also saves the total on each day it is used with new prices, and shows how it has changed and how much of that came from prices
 4. **Run Analysis** — computes targets and generates trades. A chart on the Risk Parity Targets tab shows each holding against its target, furthest first, and the Trades tab shows what each account holds before and after the trades
 5. **Retirement** — enter spend, horizon, inflation, birth year and any Social Security or pension income, then run the projection
 

@@ -20,6 +20,7 @@
 - **Constant inflation** — the retirement engine assumes a single, constant inflation rate over the entire horizon. Real inflation varies.
 - **Guardrail selector** — the Retirement tab offers None and RPR-80. Guyton-Klinger and VPW exist in `guardrailSpend` but are not selectable, and Guyton-Klinger's state is not carried between years inside the Monte Carlo.
 - **Guardrails are models, not guarantees** — RPR-80, Guyton-Klinger, and VPW are spending *rules*, not promises. They reduce sequence risk but don't eliminate it.
+- **Value over time is split roughly** — "from prices" is what the shares held at the earlier date gained or lost; everything else counts as changes to your holdings, including dividends and any gain on shares bought between visits. A share split shows as a loss from prices and an equal gain from holdings; the total is right. The history covers only days the app was used, and cannot be rebuilt once deleted.
 
 ## Tax & Legal
 - **Not financial, tax, or legal advice** — every retirement metric is a planning estimate. Historical and simulated results do not guarantee future outcomes. Verify RMDs and tax figures with a qualified advisor.
@@ -37,5 +38,5 @@
 
 ## Browser & Environment
 - **localStorage only** — all state persists under `rpcompass_*` keys (data saved under the old `shannonsdemon_*` keys is migrated automatically and left in place as a backup). If saved data is damaged, only the most recent damaged original is kept. Use Export plan / Import plan to back up. No cloud sync, no accounts.
-- **Single-tab assumption** — concurrent edits in multiple tabs may overwrite each other.
+- **Single-tab assumption** — concurrent edits in multiple tabs may overwrite each other. Saved values (value over time) are shared between tabs.
 - **No mobile app** — responsive web only; touch targets meet 44px minimum but complex tables scroll horizontally on small screens.

@@ -74,6 +74,17 @@ export function saveHistory(history) {
   return write(HISTORY_KEY, history);
 }
 
+const readHistory = text => cleanHistory(text ? parse(text) : undefined);
+
+// Calls back with the history when another tab saves it. Returns a function that stops.
+export function onHistorySaved(callback) {
+  const listen = e => {
+    if (e.key === HISTORY_KEY && e.newValue) callback(readHistory(e.newValue).history);
+  };
+  window.addEventListener('storage', listen);
+  return () => window.removeEventListener('storage', listen);
+}
+
 export function exportPlan(state, scenarios = []) {
   return JSON.stringify(
     {
@@ -212,7 +223,7 @@ export function loadSaved() {
   }
 
   const historyText = readText(HISTORY_KEY);
-  const { history, damaged } = cleanHistory(historyText ? parse(historyText) : undefined);
+  const { history, damaged } = readHistory(historyText);
   if (damaged) parts.push('value history');
 
   if (parts.length === 0) {
