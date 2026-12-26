@@ -352,6 +352,11 @@ const EXAMPLE_BALANCES = {
 };
 const isExample = typed => ACCOUNT_TYPES.every(a => typed[a] === EXAMPLE_BALANCES[a]);
 
+// Accounts whose typed balance equals its example although another one was changed. Plans saved
+// before #115 can hold these; the user may never have entered them.
+const leftoverExamples = (typed = {}) =>
+  isExample(typed) ? [] : ACCOUNT_TYPES.filter(a => typed[a] === EXAMPLE_BALANCES[a]);
+
 // What each account is worth: shares x price + cash when it holds any, otherwise its typed balance.
 // Returns { [account]: { balance, source, missing } } for all three accounts, with source 'shares',
 // 'typed', 'example' or 'empty', and missing the held tickers with no price (counted as 0).
@@ -905,6 +910,7 @@ export {
   oldestQuote,
   EXAMPLE_BALANCES,
   isExample,
+  leftoverExamples,
   accountBalances,
   valueJump,
   positionDrift,

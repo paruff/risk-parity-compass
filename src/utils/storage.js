@@ -1,5 +1,5 @@
 // Versioned persistence, plan export/import, backup reminder.
-import { LOOKBACK_OPTIONS } from './finance';
+import { ACCOUNT_TYPES, LOOKBACK_OPTIONS } from './finance';
 import { TICKER } from './priceSnapshot';
 
 const PREFIX = 'rpcompass_';
@@ -96,6 +96,7 @@ const PLAN_FIELDS = {
   lookback: v => LOOKBACK_OPTIONS.includes(v),
   threshold: v => Number.isFinite(v) && v > 0 && v <= 1,
   accounts: amounts,
+  examplesToCheck: v => Array.isArray(v) && v.every(a => ACCOUNT_TYPES.includes(a)),
   currentHoldings: v => isObject(v) && Object.values(v).every(amounts),
   retirement: v => isObject(v) && Object.entries(v).every(([key, x]) => isRetirementInput(x, key)),
   prefs: v => isObject(v) && (v.fontScale === undefined || Number.isFinite(v.fontScale)),
@@ -148,6 +149,7 @@ const PART_NAMES = {
   lookback: 'look-back period',
   threshold: 'rebalance threshold',
   accounts: 'typed balances',
+  examplesToCheck: 'typed balances',
   currentHoldings: 'holdings',
   manualPrices: 'typed prices',
   retirement: 'retirement inputs',
