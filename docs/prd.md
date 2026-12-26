@@ -41,12 +41,14 @@ A balance is typed only for an account with no shares or cash entered.
 | FR-19b | Every ticker held is priced, not only those in the ticker list; one without a price counts as $0 and says so, or uses a price typed by hand until the app has its own | O7, O8 | [#69](https://github.com/paruff/risk-parity-compass/issues/69) |
 | FR-19c | A typed balance that may be a leftover example is named once, with "Keep" and "Set to $0"; it counts until answered | O8 | [#120](https://github.com/paruff/risk-parity-compass/issues/120) |
 | FR-20 | Current values show on load and as shares are typed, without Run Analysis, with the oldest date the prices were collected; anything left out of the total is named | O8 | [M8](https://github.com/paruff/risk-parity-compass/milestone/9) |
+| FR-21 | One chart shows every holding's current weight against its target on a shared scale, with the gap beside it, furthest from target first | O9 | [#71](https://github.com/paruff/risk-parity-compass/issues/71) |
+| FR-21a | The chart accounts for the whole total: cash, holdings outside the ticker list, and typed or example balances each have a row | O7, O9 | [#71](https://github.com/paruff/risk-parity-compass/issues/71) |
+| FR-21b | Everything the chart shows is also text, for screen readers and without relying on colour | O6, O9 | [#71](https://github.com/paruff/risk-parity-compass/issues/71) |
 
 ## Planned
 
 | ID | Requirement | Outcome | Milestone | Issue |
 |---|---|---|---|---|
-| FR-21 | Chart of current allocation against target, with a text equivalent | O9 | [M9](https://github.com/paruff/risk-parity-compass/milestone/10) | [#71](https://github.com/paruff/risk-parity-compass/issues/71) |
 | FR-22 | Each account shown before and after the suggested trades | O9 | [M9](https://github.com/paruff/risk-parity-compass/milestone/10) | [#72](https://github.com/paruff/risk-parity-compass/issues/72) |
 | FR-23 | Portfolio value over time (scope to be settled in its intent) | O9 | [M9](https://github.com/paruff/risk-parity-compass/milestone/10) | [#73](https://github.com/paruff/risk-parity-compass/issues/73) |
 | FR-24 | Purchase lots (date, shares, cost) recorded; each taxable sale shows its gain or loss | O11 | [M10](https://github.com/paruff/risk-parity-compass/milestone/11) | [#74](https://github.com/paruff/risk-parity-compass/issues/74) |

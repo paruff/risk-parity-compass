@@ -401,6 +401,28 @@ function positionDrift(valueByTicker = {}, cash = 0, targetWeights = {}, thresho
   });
 }
 
+// Weight of each entry against its target, for the target chart and table. An entry is
+// { name, value, target }: a null value has no price, a null target has none. `past` marks a gap
+// larger than the trade trigger. Furthest from target first, then unpriced, then without a target.
+function targetRows(entries, total, threshold) {
+  // Without this, 54% and 46% against 50% would differ in the last binary digit.
+  const round9 = x => Number(x.toFixed(9));
+  const rows = entries.map(({ name, value, target }) => {
+    const weight = value === null ? null : total > 0 ? value / total : 0;
+    const gap = weight === null || target === null ? null : weight - target;
+    return { name, weight, target, gap, past: gap !== null && round9(Math.abs(gap)) > threshold };
+  });
+  const group = r => (r.target === null ? 2 : r.weight === null ? 1 : 0);
+  const size = r => round9(Math.abs(r.gap ?? 0));
+  return rows.sort((a, b) => group(a) - group(b) || size(b) - size(a));
+}
+
+// Top of the chart's scale: the largest weight or target, rounded up to the next 10%.
+function chartTop(rows) {
+  const largest = Math.max(0, ...rows.flatMap(r => [r.weight ?? 0, r.target ?? 0]));
+  return Math.max(1, Math.ceil(Number((largest * 10).toFixed(9)))) / 10;
+}
+
 // Per-account cash left once every trade executes: cash - buys + sells.
 function cashAfterTrades(currentHoldings, trades) {
   const out = {};
@@ -914,6 +936,8 @@ export {
   accountBalances,
   valueJump,
   positionDrift,
+  targetRows,
+  chartTop,
   cashAfterTrades,
   COMMON_ETFS,
   TAX_INEFFICIENCY,

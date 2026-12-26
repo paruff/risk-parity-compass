@@ -55,12 +55,14 @@ test.describe('Holdings outside the ticker list, on the Targets tab', () => {
 
   test('have a bar', async ({ page }) => {
     await analyse(page, HELD);
-    await expect(page.getByTestId('weight-bars').locator('> div')).toHaveText([
-      /^SPY67\.4%50\.0%$/,
-      /^TLT21\.3%50\.0%$/,
-      /^VNQ10\.1%0\.0%$/,
-      /^CASH1\.1%0\.0%$/,
+    // Furthest from target first
+    await expect(page.getByTestId('target-chart').getByRole('listitem')).toHaveText([
+      /^TLT\s*21\.3%\s*target 50\.0%/,
+      /^SPY\s*67\.4%\s*target 50\.0%/,
+      /^VNQ\s*10\.1%\s*target 0\.0%/,
+      /^CASH\s*1\.1%\s*target 0\.0%/,
     ]);
+    await expect(page.locator('[data-part="bar"]')).toHaveCount(4);
   });
 
   test('say when they have no price', async ({ page }) => {

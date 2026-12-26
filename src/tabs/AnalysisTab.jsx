@@ -1,11 +1,18 @@
-import { ACCOUNT_TYPES, CASH, TAX_INEFFICIENCY, closestTickers, fmt } from '../utils/finance';
+import {
+  ACCOUNT_TYPES,
+  CASH,
+  TAX_INEFFICIENCY,
+  closestTickers,
+  fmt,
+  targetRows,
+} from '../utils/finance';
 import { C } from '../tokens';
 import CorrelationMatrix from '../components/CorrelationMatrix';
 import ErrorBoundary from '../components/ErrorBoundary';
 import PerformanceChart from '../components/PerformanceChart';
 import RiskContribution from '../components/RiskContribution';
+import TargetChart from '../components/TargetChart';
 import Tooltip from '../components/Tooltip';
-import WeightBar from '../components/WeightBar';
 
 export default function AnalysisTab({
   S,
@@ -31,6 +38,7 @@ export default function AnalysisTab({
   tickers,
   totalValue,
   trades,
+  uninvested = null,
   vols,
 }) {
   // Cash is a real current weight with a 0% target, so it shows as drift until trades deploy it.
@@ -39,6 +47,16 @@ export default function AnalysisTab({
   const weightRows = [...tickers, ...unlisted, ...(currentCash > 0 ? [CASH] : [])];
   const valueOf = t => (t === CASH ? currentCash : (currentValueByTicker[t] ?? 0));
   const noPrice = t => unlisted.includes(t) && !currentValueByTicker[t];
+  const entries = weightRows.map(t => ({
+    name: t,
+    value: noPrice(t) ? null : valueOf(t),
+    target: targetWeights[t] ?? 0,
+  }));
+  if (uninvested) {
+    const name = uninvested.source === 'example' ? 'Example balances' : 'Typed balances';
+    entries.push({ name, value: uninvested.amount, target: null });
+  }
+  const chartRows = targetRows(entries, totalValue, threshold);
   // One just taken off the list keeps its last target until the next analysis.
   const untargeted = unlisted.filter(t => !targetWeights[t]);
 
@@ -148,51 +166,7 @@ export default function AnalysisTab({
             {/* Weight comparison chart */}
             <div style={S.card}>
               <div style={S.cardTitle}>Current vs Target Weights</div>
-              <div style={{ fontSize: 13, color: C.onSurfaceMuted, marginBottom: 12 }}>
-                <span
-                  style={{
-                    background: C.positive,
-                    display: 'inline-block',
-                    width: 10,
-                    height: 10,
-                    borderRadius: 2,
-                    marginRight: 4,
-                  }}
-                />
-                under target
-                <span
-                  style={{
-                    background: C.negative,
-                    display: 'inline-block',
-                    width: 10,
-                    height: 10,
-                    borderRadius: 2,
-                    margin: '0 4px 0 12px',
-                  }}
-                />
-                over target
-                <span
-                  style={{
-                    border: '1px dashed #3b82f6',
-                    display: 'inline-block',
-                    width: 10,
-                    height: 10,
-                    borderRadius: 2,
-                    margin: '0 4px 0 12px',
-                  }}
-                />
-                target
-              </div>
-              <div
-                data-testid="weight-bars"
-                style={{ display: 'flex', flexDirection: 'column', gap: 8 }}
-              >
-                {weightRows.map(t => {
-                  const curW = totalValue > 0 ? valueOf(t) / totalValue : 0;
-                  const tgtW = targetWeights[t] ?? 0;
-                  return <WeightBar key={t} ticker={t} current={curW} target={tgtW} />;
-                })}
-              </div>
+              <TargetChart rows={chartRows} threshold={threshold} untargeted={uninvested?.source} />
             </div>
 
             {/* Risk parity table */}
@@ -222,9 +196,7 @@ export default function AnalysisTab({
                   </thead>
                   <tbody>
                     {weightRows.map(t => {
-                      const tgtW = targetWeights[t] ?? 0;
-                      const curW = totalValue > 0 ? valueOf(t) / totalValue : 0;
-                      const drift = curW - tgtW;
+                      const { target, gap, past } = chartRows.find(r => r.name === t);
                       return (
                         <tr key={t}>
                           <td
@@ -240,19 +212,18 @@ export default function AnalysisTab({
                           <td style={S.td}>
                             {t !== CASH && vols[t] == null ? '—' : fmt.vol(vols[t] ?? 0)}
                           </td>
-                          <td style={S.td}>{fmt.pct(tgtW)}</td>
-                          <td style={S.td}>{fmt.usd(tgtW * totalValue)}</td>
+                          <td style={S.td}>{fmt.pct(target)}</td>
+                          <td style={S.td}>{fmt.usd(target * totalValue)}</td>
                           <td style={S.td}>{noPrice(t) ? 'No price' : fmt.usd(valueOf(t))}</td>
                           <td
                             style={{
                               ...S.td,
-                              color:
-                                Math.abs(drift) > threshold ? C.negativeText : C.onSurfaceMuted,
+                              color: past ? C.negativeText : C.onSurfaceMuted,
                             }}
                           >
-                            {noPrice(t)
+                            {gap === null
                               ? '—'
-                              : `${drift >= 0 ? '+' : ''}${fmt.pct(drift)}${Math.abs(drift) > threshold ? ' ⚠' : ''}`}
+                              : `${gap >= 0 ? '+' : ''}${fmt.pct(gap)}${past ? ' ⚠' : ''}`}
                           </td>
                         </tr>
                       );
