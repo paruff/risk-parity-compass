@@ -1,6 +1,6 @@
 # Spec: see at a glance how far I am from target
 
-**Status:** Draft
+**Status:** Accepted
 **Intent:** [intent.md](intent.md)
 
 ## Requirements
@@ -102,4 +102,4 @@ The test in `targets-unlisted.spec.js` that checks the old bars' text is updated
 
 ## Answers to the intent's open questions
 
-All three were answered by the owner in the intent. Two choices here go beyond those answers: example balances get the same row as typed ones, and the table keeps the ticker list order.
+All three were answered by the owner in the intent. On 2026-12-26 the owner also accepted giving example balances the same row as typed ones, and keeping the table in ticker list order.
