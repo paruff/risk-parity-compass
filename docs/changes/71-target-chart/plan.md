@@ -1,6 +1,6 @@
 # Plan: see at a glance how far I am from target
 
-**Status:** Draft
+**Status:** Accepted
 **Spec:** [spec.md](spec.md)
 
 One branch, `feat/71-target-chart`, and one pull request that delivers the whole issue.
