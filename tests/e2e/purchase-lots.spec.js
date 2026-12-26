@@ -74,7 +74,9 @@ test.describe('Purchase lots', () => {
     await expect(fund(page, 'SPY')).toContainText('Lots cover 60 of your 100 shares.');
     await expect(heading(page)).toHaveText("Purchase lots: 1 fund doesn't match your shares");
     await expect(box(page, 'Date bought')).toBeFocused();
-    await expect(section(page).getByRole('status')).toHaveText('Added 60 SPY bought Aug 10, 2026.');
+    await expect(section(page).getByTestId('lot-message')).toHaveText(
+      'Added 60 SPY bought Aug 10, 2026.'
+    );
     await add(page, 'SPY', '2019-03-15', '40', '11200');
     await expect(fund(page, 'SPY')).toContainText('Matches your 100 shares.');
     await page.reload();
@@ -192,6 +194,75 @@ test.describe('Purchase lots', () => {
   });
 });
 
+const paste = (page, text) =>
+  box(page, 'Paste many lots').evaluate((el, pasted) => {
+    const clipboardData = new DataTransfer();
+    clipboardData.setData('text', pasted);
+    el.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true }));
+  }, text);
+const result = page => section(page).getByTestId('lots-pasted');
+
+test.describe('Pasting purchase lots', () => {
+  const SPY_ROWS = 'SPY\t3/15/2019\t40\t$11,200.00\nSPY\t8/10/2026\t60\t$38,400.00';
+
+  test('replaces the funds it can read, and says what it did', async ({ page }) => {
+    await open(page, { held: { SPY: 100, TLT: 200 }, plan: { lots: { SPY: [NEW] } } });
+    await heading(page).click();
+    await paste(page, `${SPY_ROWS}\nTLT\t6/15/2021\t150\t$21,000.00\nTLT\tVarious\t50\t$7,000.00`);
+    await expect(result(page)).toContainText('SPY: 1 lot replaced with 2.');
+    await expect(result(page)).toContainText('TLT Various 50 $7,000.00 (not a date)');
+    await expect(result(page)).toContainText("TLT: not changed, because a row can't be read.");
+    await expect(fund(page, 'SPY')).toContainText('Matches your 100 shares.');
+    await expect(fund(page, 'TLT')).toContainText('No lots yet.');
+    expect(await stored(page)).toEqual(BOTH);
+  });
+
+  test('makes no duplicates when pasted twice, and undoes the last paste', async ({ page }) => {
+    await open(page);
+    await heading(page).click();
+    await paste(page, SPY_ROWS);
+    await expect(result(page)).toContainText('SPY: 2 lots added.');
+    await paste(page, SPY_ROWS);
+    await expect(result(page)).toContainText('SPY: 2 lots replaced with 2.');
+    await expect(rows(page, 'SPY')).toHaveCount(2);
+    await paste(page, 'SPY,2021-06-15,5,2000');
+    await expect(rows(page, 'SPY')).toHaveCount(1);
+    await press(page, 'Undo');
+    await expect(rows(page, 'SPY')).toHaveCount(2);
+    await expect(result(page)).toBeEmpty();
+    await expect(box(page, 'Paste many lots')).toBeFocused();
+    expect(await stored(page)).toEqual(BOTH);
+  });
+
+  test('offers Undo after a visit to another tab, until lots change', async ({ page }) => {
+    await open(page, { plan: { lots: BOTH } });
+    await heading(page).click();
+    await paste(page, 'SPY,2021-06-15,5,2000');
+    await page.getByRole('tab', { name: 'Trades' }).click();
+    await page.getByRole('tab', { name: 'Current Holdings' }).click();
+    await heading(page).click();
+    await expect(section(page).getByRole('button', { name: 'Undo' })).toBeVisible();
+    await add(page, 'SPY', '2026-08-10', '60', '38400');
+    await expect(section(page).getByRole('button', { name: 'Undo' })).toHaveCount(0);
+
+    await paste(page, 'SPY,2021-06-15,5,2000');
+    await expect(section(page).getByRole('button', { name: 'Undo' })).toBeVisible();
+    await importFile(page, { lots: { TLT: [TLT_LOT] } });
+    await expect(fund(page, 'TLT')).toBeVisible();
+    await expect(section(page).getByRole('button', { name: 'Undo' })).toHaveCount(0);
+  });
+
+  test('says so when nothing can be read', async ({ page }) => {
+    await open(page, { plan: { lots: BOTH } });
+    await heading(page).click();
+    await paste(page, 'hello there');
+    await expect(result(page)).toContainText('No lots added.');
+    await expect(result(page)).toContainText('hello there (not a ticker)');
+    await expect(section(page).getByRole('button', { name: 'Undo' })).toHaveCount(0);
+    expect(await stored(page)).toEqual(BOTH);
+  });
+});
+
 test.describe('Purchase lots in plan files', () => {
   test('come back from an exported plan after the browser is cleared', async ({ page }) => {
     await open(page, { plan: { lots: BOTH, sellFirst: 'highest' } });
@@ -295,6 +366,8 @@ test.describe('Purchase lots on any screen', () => {
     await open(page, { held: { SPY: 100, TLT: 5 }, plan: { lots, lotsToCheck: true } });
     await expect(question(page)).toBeVisible();
     await heading(page).click();
+    await paste(page, 'SPY,2019-03-15,40,11200\nSPY,2026-08-10,60,38400\nTLT,Various,5,100');
+    await expect(result(page)).toContainText('replaced');
     await press(page, 'Add lot');
     const table = fund(page, 'SPY').getByRole('table', { name: 'SPY lots' });
     await expect(table.getByRole('columnheader')).toHaveText([
@@ -322,6 +395,8 @@ test.describe('Purchase lots on any screen', () => {
       await heading(page).click();
       await expect(rows(page, 'SPY')).toHaveCount(2);
       await expect(fund(page, 'SPY')).toContainText('$1,120,034.55');
+      await paste(page, 'VNQ\t3/15/2019\t40\t11,200\nTLT\tVarious\t1,234.5678\t$1,120,034.55');
+      await expect(result(page)).toContainText('VNQ: 1 lot added.');
       const problems = await section(page).evaluate(el => {
         const found = [];
         const edge = el.getBoundingClientRect();
