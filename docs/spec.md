@@ -21,6 +21,7 @@ src/
   utils/portfolios.js     RPR templates, macro classes, diversification score, comparison helpers
   utils/longRun.js        1928-2025 proxy map, proxy portfolio path, rolling metrics on it
   utils/long-run-returns.json  annual returns (Damodaran; CPI via FRED), sources recorded in the file
+  utils/history.js        value on the dates the app was used: build, add, split a change, check saved data
   utils/rmd-tables.json   versioned IRS Uniform Lifetime Table
   components/             charts (FanChart, DrawdownBacktestChart, TargetChart, Confetti), AccountChange, ErrorBoundary, Tooltip, RiskContribution, CorrelationMatrix, PerformanceChart, PlanTools
   mocks/handlers.js       MSW handlers for the price snapshot files
@@ -49,6 +50,7 @@ Moved to [`prd.md`](prd.md). Section numbers here are kept because other files c
 10. **Diversification warnings:** average pairwise correlation > 0.6, fewer than 4 macro classes, or any pair > 0.9.
 11. **Comparison sign convention:** difference = template − current (positive = template has more).
 12. **Account balance:** `Σ shares × price + cash` when the account holds any shares or cash; otherwise the typed balance. Held tickers with no price count as 0 and are always listed beside the total.
+13. **Change in value between two saved dates:** from prices = `Σ earlier shares × (later price − earlier price)`; from holdings = the rest of the change. Over a longer period, each part is the sum of its steps.
 
 ## 4. Testing requirements
 

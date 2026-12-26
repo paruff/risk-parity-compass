@@ -1,5 +1,6 @@
 // Versioned persistence, plan export/import, backup reminder.
 import { ACCOUNT_TYPES, LOOKBACK_OPTIONS } from './finance';
+import { cleanHistory, isDay } from './history';
 import { TICKER } from './priceSnapshot';
 
 const PREFIX = 'rpcompass_';
@@ -8,7 +9,9 @@ const SCENARIOS_KEY = `${PREFIX}scenarios`;
 // Pre-rename keys (product was "Shannon's Demon"); read once, never written.
 const LEGACY_STATE_KEYS = ['shannonsdemon_v2', 'shannonsdemon_v1'];
 const LEGACY_SCENARIOS_KEYS = ['shannonsdemon_scenarios_v2', 'shannonsdemon_scenarios_v1'];
-// The saved text as it was before a repair: { parts, state, scenarios, dismissed }.
+// Kept apart from the plan, so that damage to one cannot affect the other.
+const HISTORY_KEY = `${PREFIX}history`;
+// The saved text as it was before a repair: { parts, state, scenarios, history, dismissed }.
 const DAMAGED_KEY = `${PREFIX}damaged`;
 const LEGACY_PRICECACHE_KEY = 'shannonsdemon_pricecache_v1';
 const SCHEMA_VERSION = 2;
@@ -67,6 +70,10 @@ export function saveScenarios(scenarios) {
   return write(SCENARIOS_KEY, scenarios);
 }
 
+export function saveHistory(history) {
+  return write(HISTORY_KEY, history);
+}
+
 export function exportPlan(state, scenarios = []) {
   return JSON.stringify(
     {
@@ -110,8 +117,6 @@ const PLAN_FIELDS = {
 };
 const invalidField = saved =>
   Object.keys(PLAN_FIELDS).find(k => saved[k] !== undefined && !PLAN_FIELDS[k](saved[k]));
-
-const isDay = v => /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v));
 
 // Prices typed by hand: { [ticker]: { price, enteredAt } }. Entries that cannot be used are dropped.
 export function cleanManualPrices(value) {
@@ -206,14 +211,23 @@ export function loadSaved() {
     parts.push('saved scenarios');
   }
 
+  const historyText = readText(HISTORY_KEY);
+  const { history, damaged } = cleanHistory(historyText ? parse(historyText) : undefined);
+  if (damaged) parts.push('value history');
+
   if (parts.length === 0) {
     const kept = read(DAMAGED_KEY);
     const pending = isObject(kept) && !kept.dismissed && Array.isArray(kept.parts);
-    return { state, scenarios, damage: pending ? kept : null };
+    return { state, scenarios, history, damage: pending ? kept : null };
   }
-  const damage = { parts: [...new Set(parts)], state: stateText, scenarios: scenariosText };
+  const damage = {
+    parts: [...new Set(parts)],
+    state: stateText,
+    scenarios: scenariosText,
+    history: historyText,
+  };
   write(DAMAGED_KEY, damage);
-  return { state, scenarios, damage };
+  return { state, scenarios, history, damage };
 }
 
 export function dismissDamage() {
@@ -222,13 +236,14 @@ export function dismissDamage() {
 }
 
 // The original data as a plan file, which can be imported once the damaged values are mended.
-export const damagedFile = ({ state, scenarios }) =>
+export const damagedFile = ({ state, scenarios, history }) =>
   JSON.stringify(
     {
       app: APP_ID,
       schemaVersion: SCHEMA_VERSION,
       state: parse(state) ?? state,
       scenarios: parse(scenarios) ?? scenarios ?? [],
+      ...(history ? { history: parse(history) ?? history } : {}),
     },
     null,
     2

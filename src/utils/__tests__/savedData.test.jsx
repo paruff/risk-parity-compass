@@ -3,10 +3,12 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from '../../App';
-import { damagedFile, dismissDamage, importPlan, loadSaved } from '../storage';
+import { NO_HISTORY } from '../history';
+import { damagedFile, dismissDamage, importPlan, loadSaved, saveHistory } from '../storage';
 
 const STATE = 'rpcompass_state';
 const SCENARIOS = 'rpcompass_scenarios';
+const HISTORY = 'rpcompass_history';
 const HELD = { Taxable: { SPY: 100 }, 'Roth IRA': { TLT: 20 } };
 let store;
 
@@ -29,7 +31,12 @@ const put = (key, value) =>
 
 describe('loadSaved', () => {
   it('has nothing to report for a new visitor', () => {
-    expect(loadSaved()).toEqual({ state: {}, scenarios: [], damage: null });
+    expect(loadSaved()).toEqual({
+      state: {},
+      scenarios: [],
+      history: NO_HISTORY,
+      damage: null,
+    });
     expect([...store.keys()]).toEqual([]);
   });
 
@@ -51,7 +58,44 @@ describe('loadSaved', () => {
     const scenarios = [{ name: 'a', timestamp: 1, tickers: ['TLT'], currentHoldings: HELD }];
     put(STATE, state);
     put(SCENARIOS, scenarios);
-    expect(loadSaved()).toEqual({ state, scenarios, damage: null });
+    const history = {
+      values: [{ date: '2026-12-26', held: { SPY: [100, 620] }, cash: 6000, typed: 0 }],
+      paused: true,
+      skipped: null,
+    };
+    saveHistory(history);
+    expect(JSON.parse(store.get(HISTORY))).toEqual(history);
+    expect(loadSaved()).toEqual({ state, scenarios, history, damage: null });
+  });
+
+  it('keeps the plan when only the history is damaged', () => {
+    const good = { date: '2026-12-26', held: {}, cash: 5, typed: 0 };
+    const raw = JSON.stringify({ values: [good, { date: 'x' }] });
+    put(STATE, { currentHoldings: HELD });
+    put(HISTORY, raw);
+    const { state, history, damage } = loadSaved();
+    expect(state.currentHoldings).toEqual(HELD);
+    expect(history.values).toEqual([good]);
+    expect(damage).toMatchObject({ parts: ['value history'], history: raw });
+    expect(JSON.parse(damagedFile(damage)).history).toEqual(JSON.parse(raw));
+
+    put(HISTORY, '{nope');
+    expect(loadSaved()).toMatchObject({
+      state: { currentHoldings: HELD },
+      history: NO_HISTORY,
+      damage: { parts: ['value history'], history: '{nope' },
+    });
+  });
+
+  it('keeps the history when only the plan is damaged', () => {
+    const history = {
+      values: [{ date: '2026-12-26', held: {}, cash: 5, typed: 0 }],
+      paused: false,
+      skipped: null,
+    };
+    put(STATE, '{nope');
+    put(HISTORY, history);
+    expect(loadSaved()).toMatchObject({ history, damage: { parts: ['saved plan'] } });
   });
 
   it.each([
