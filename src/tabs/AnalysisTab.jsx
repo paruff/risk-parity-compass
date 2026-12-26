@@ -15,6 +15,7 @@ export default function AnalysisTab({
   currentValueByTicker,
   errorMsg,
   failedTicker,
+  held = [],
   perfData,
   prices,
   pricesLoading,
@@ -33,8 +34,13 @@ export default function AnalysisTab({
   vols,
 }) {
   // Cash is a real current weight with a 0% target, so it shows as drift until trades deploy it.
-  const weightRows = currentCash > 0 ? [...tickers, CASH] : tickers;
+  // So is a holding outside the ticker list, which the trades sell.
+  const unlisted = held.filter(t => !tickers.includes(t));
+  const weightRows = [...tickers, ...unlisted, ...(currentCash > 0 ? [CASH] : [])];
   const valueOf = t => (t === CASH ? currentCash : (currentValueByTicker[t] ?? 0));
+  const noPrice = t => unlisted.includes(t) && !currentValueByTicker[t];
+  // One just taken off the list keeps its last target until the next analysis.
+  const untargeted = unlisted.filter(t => !targetWeights[t]);
 
   return (
     <ErrorBoundary>
@@ -177,7 +183,10 @@ export default function AnalysisTab({
                 />
                 target
               </div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <div
+                data-testid="weight-bars"
+                style={{ display: 'flex', flexDirection: 'column', gap: 8 }}
+              >
                 {weightRows.map(t => {
                   const curW = totalValue > 0 ? valueOf(t) / totalValue : 0;
                   const tgtW = targetWeights[t] ?? 0;
@@ -228,10 +237,12 @@ export default function AnalysisTab({
                           >
                             {t}
                           </td>
-                          <td style={S.td}>{fmt.vol(vols[t] ?? 0)}</td>
+                          <td style={S.td}>
+                            {t !== CASH && vols[t] == null ? '—' : fmt.vol(vols[t] ?? 0)}
+                          </td>
                           <td style={S.td}>{fmt.pct(tgtW)}</td>
                           <td style={S.td}>{fmt.usd(tgtW * totalValue)}</td>
-                          <td style={S.td}>{fmt.usd(valueOf(t))}</td>
+                          <td style={S.td}>{noPrice(t) ? 'No price' : fmt.usd(valueOf(t))}</td>
                           <td
                             style={{
                               ...S.td,
@@ -239,9 +250,9 @@ export default function AnalysisTab({
                                 Math.abs(drift) > threshold ? C.negativeText : C.onSurfaceMuted,
                             }}
                           >
-                            {drift >= 0 ? '+' : ''}
-                            {fmt.pct(drift)}
-                            {Math.abs(drift) > threshold && ' ⚠'}
+                            {noPrice(t)
+                              ? '—'
+                              : `${drift >= 0 ? '+' : ''}${fmt.pct(drift)}${Math.abs(drift) > threshold ? ' ⚠' : ''}`}
                           </td>
                         </tr>
                       );
@@ -249,6 +260,11 @@ export default function AnalysisTab({
                   </tbody>
                 </table>
               </div>
+              {untargeted.length > 0 && (
+                <div style={{ fontSize: 13, color: C.onSurfaceMuted, marginTop: 12 }}>
+                  Not in your ticker list, so the target is 0%: {untargeted.join(', ')}.
+                </div>
+              )}
             </div>
 
             {/* Tax location */}

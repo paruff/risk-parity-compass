@@ -1535,6 +1535,7 @@ export default function App() {
               currentValueByTicker={currentValueByTicker}
               errorMsg={errorMsg}
               failedTicker={failedTicker}
+              held={heldTickers(currentHoldings)}
               perfData={perfData}
               prices={prices}
               pricesLoading={pricesLoading}
