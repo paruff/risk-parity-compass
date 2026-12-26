@@ -1,6 +1,6 @@
 # Plan: see how my portfolio's value has changed
 
-**Status:** Draft
+**Status:** Accepted
 **Spec:** [spec.md](spec.md)
 
 Three pull requests, merged in order. The last closes #73. The spec expected two; plan files are a separate piece of work, and a third keeps each one smaller.
