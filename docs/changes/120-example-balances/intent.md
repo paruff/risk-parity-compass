@@ -1,6 +1,6 @@
 # Intent: example balances never pass as my money
 
-**Status:** Draft
+**Status:** Accepted
 **Issue:** [#120](https://github.com/paruff/risk-parity-compass/issues/120)
 
 ## Problem
@@ -26,10 +26,7 @@ When I open an older plan, example money I never entered is not counted as mine 
 - If a total changes, the app says why.
 - Someone who has answered or corrected this is not asked again.
 
-## Open questions
+## Questions, answered by the owner on 2026-12-26
 
-- **What happens to a balance that matches its example exactly, when another one was changed?**
-  - **Ask once (recommended):** keep counting it, and show a notice naming the account and amount, with "Keep" and "Set to $0". No real balance is lost, and the total is right after one click.
-  - **Set it to $0 and say so:** right for most people at once, but wrong for anyone who really has that amount until they type it again.
-  - **Leave it:** the label already says "Typed balance", and the person can set it to $0 themselves. No work, but nothing points out the problem.
-- **Do saved scenarios and imported plan files get the same treatment when they are loaded?** Recommended: yes, or the examples come back.
+- **A balance that matches its example exactly, when another one was changed:** ask once. It keeps counting, and a notice names the account and amount, with "Keep" and "Set to $0".
+- **Saved scenarios and imported plan files:** get the same treatment when they are loaded.
