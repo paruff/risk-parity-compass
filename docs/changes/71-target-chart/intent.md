@@ -1,6 +1,6 @@
 # Intent: see at a glance how far I am from target
 
-**Status:** Draft
+**Status:** Accepted
 **Issue:** [#71](https://github.com/paruff/risk-parity-compass/issues/71)
 
 ## Problem
@@ -37,10 +37,8 @@ One chart shows every holding's current weight against its target on a shared sc
 - No chart library, as `DESIGN.md` says.
 - What each account looks like after the trades is [#72](https://github.com/paruff/risk-parity-compass/issues/72), and value over time is [#73](https://github.com/paruff/risk-parity-compass/issues/73).
 
-## Open questions
+## Questions, answered by the owner on 2026-12-26
 
-- **What should stand out first?**
-  - **Size, with the gap marked (recommended):** a bar for the current weight, a line for the target, and the gap written beside it. It answers both "what do I own?" and "how far off is it?"
-  - **Only the gap:** bars go left for under target and right for over. The gaps are clearer, but the chart no longer shows how big each holding is.
-- **What order?** Furthest from target first (recommended), or the order of the ticker list. The first puts what needs a trade at the top, but rows can move after each analysis.
-- **What about a typed balance?** It is in the total, but the app doesn't know what it is invested in, so the bars add up to less than 100%. Recommended: one more row, "Typed balances", with no target, so the chart accounts for the whole total.
+- **What should stand out first:** size, with the gap marked. A bar for the current weight, a line for the target, and the gap written beside it.
+- **Order:** furthest from target first.
+- **A typed balance:** gets one more row, "Typed balances", with no target, so the chart accounts for the whole total.
