@@ -1,6 +1,6 @@
 # Plan: see the gain or loss before I sell
 
-**Status:** Draft
+**Status:** Accepted
 **Spec:** [spec.md](spec.md)
 
 Four pull requests, merged in order. The last closes #74.
