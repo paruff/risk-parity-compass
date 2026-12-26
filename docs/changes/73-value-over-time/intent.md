@@ -1,6 +1,6 @@
 # Intent: see how my portfolio's value has changed
 
-**Status:** Draft
+**Status:** Accepted
 **Issue:** [#73](https://github.com/paruff/risk-parity-compass/issues/73)
 
 ## Problem
@@ -53,10 +53,10 @@ I can see my portfolio's total on the dates I used the app, and how much of each
 - Every figure in the chart is also available as text, and it is readable on a phone.
 - Gains and losses for tax are [#74](https://github.com/paruff/risk-parity-compass/issues/74). This is not a rate of return.
 
-## Open questions
+## Questions, answered by the owner on 2026-12-26
 
-- **Which of the two?** Suggested: values saved as I use the app. It is the only one that shows what really happened. The cost is that the chart starts empty.
-- **When is a value saved?** Suggested: automatically, at most once for each day prices were collected, keeping the last total of that day. A button would be more deliberate, but easy to forget, and a missed date can't be recovered.
-- **What about trying things out?** Loading a scenario replaces my holdings, so an automatic save could record a "what if" as real. Suggested: stop saving when a scenario is loaded, say so, and start again when I confirm that these are my holdings. Edits made by hand count as real.
-- **Is the split between prices and holdings needed?** Suggested: yes. Without it a deposit looks like a gain. It means saving the shares and prices behind each total, not only the total.
-- **Where does it go?** Suggested: on the Current Holdings tab, under the total, because it is about what I own and needs no analysis.
+- **Which of the two:** values saved as I use the app. It is the only one that shows what really happened, though the chart starts empty.
+- **When a value is saved:** automatically, at most once for each day prices were collected, keeping the last total of that day.
+- **Trying things out:** saving stops when a scenario is loaded, the app says so, and it starts again when I confirm that these are my holdings. Edits made by hand count as real.
+- **The split between prices and holdings:** included, by saving the shares and prices behind each total.
+- **Where it goes:** on the Current Holdings tab, under the total.
