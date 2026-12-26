@@ -46,6 +46,7 @@ describe('loadSaved', () => {
       learning: { rubricChoice: null, modules: { cost: { attempts: 1 } } },
       selectedTemplateId: null,
       lastBackupAt: null,
+      examplesToCheck: ['Roth IRA'],
     };
     const scenarios = [{ name: 'a', timestamp: 1, tickers: ['TLT'], currentHoldings: HELD }];
     put(STATE, state);
@@ -94,6 +95,9 @@ describe('loadSaved', () => {
       'typed prices',
     ],
     ['extraTemplateIds', 'x', undefined, 'portfolio choices'],
+    ['examplesToCheck', 'Taxable', undefined, 'typed balances'],
+    ['examplesToCheck', ['Checking'], undefined, 'typed balances'],
+    ['examplesToCheck', [5], undefined, 'typed balances'],
     ['lastBackupAt', 'x', undefined, 'last backup date'],
   ])('repairs %s of %j', (field, value, kept, name) => {
     const raw = JSON.stringify({ comparisonMode: false, [field]: value });

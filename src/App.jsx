@@ -3,6 +3,7 @@ import { proxyReturns, rollingForPlan } from './utils/longRun';
 import Tooltip from './components/Tooltip';
 import AccountBalances, { ExcludesNote } from './components/AccountBalances';
 import DamageNotice from './components/DamageNotice';
+import ExampleNotice, { keepButtonId } from './components/ExampleNotice';
 import JumpWarning from './components/JumpWarning';
 import PriceDate from './components/PriceDate';
 
@@ -23,6 +24,7 @@ import {
   EXAMPLE_BALANCES,
   accountBalances,
   isExample,
+  leftoverExamples,
   valueJump,
   CASH,
   LOOKBACK_OPTIONS,
@@ -117,6 +119,8 @@ const noticePrefs = plan => ({
   sharesNoticeSeen: entered(plan?.currentHoldings ?? {}).length === 0,
   ...plan?.prefs,
 });
+// Balances to ask about: the saved list, or worked out if the plan or scenario was never checked.
+const questionsIn = plan => plan.examplesToCheck ?? leftoverExamples(plan.accounts);
 const sum = byAccount => Object.values(byAccount).reduce((a, b) => a + b, 0);
 
 // The holdings with each cell ({ account, ticker, was, now }) set to its `was` or `now`.
@@ -150,6 +154,9 @@ export default function App() {
 
   // ── Typed balances, used only for accounts with no shares or cash (see accountBalances)
   const [accounts, setAccounts] = useState(saved.accounts ?? EXAMPLE_BALANCES);
+  // Accounts whose typed balance may be a leftover example, until the user answers
+  const [examplesToCheck, setExamplesToCheck] = useState(() => questionsIn(saved));
+  const loadedScenario = useRef(null); // timestamp of the scenario on screen, to save answers in
 
   // ── Current holdings: { "Taxable": { SPY: shares } }
   const [currentHoldings, setCurrentHoldings] = useState(
@@ -215,6 +222,7 @@ export default function App() {
       lookback,
       threshold,
       accounts,
+      examplesToCheck,
       currentHoldings,
       manualPrices,
       retirement,
@@ -230,6 +238,7 @@ export default function App() {
     lookback,
     threshold,
     accounts,
+    examplesToCheck,
     currentHoldings,
     manualPrices,
     retirement,
@@ -330,6 +339,8 @@ export default function App() {
   const currentValueByTicker = valueByTicker(currentHoldings, displayPrices);
   // Kept with each projection, to tell when what is on screen no longer matches it.
   const retirementInputs = JSON.stringify({ retirement, accountValues });
+  // Only balances in use: shares or cash hide a typed one.
+  const exampleQuestions = examplesToCheck.filter(a => balances[a].source === 'typed');
   // Plans saved before balances came from shares can hold a typed figure that says otherwise.
   const showSharesNotice =
     !prefs.sharesNoticeSeen &&
@@ -629,6 +640,7 @@ export default function App() {
       ...(isExample(prev) ? Object.fromEntries(ACCOUNT_TYPES.map(a => [a, 0])) : prev),
       [name]: parseFloat(val) || 0,
     }));
+    setExamplesToCheck(list => list.filter(a => a !== name));
   };
 
   const updateHolding = (acct, ticker, val) => {
@@ -674,7 +686,7 @@ export default function App() {
           before: before[a].balance,
           after: after[a].balance,
         })),
-        typed: emptied.length > 0 ? accounts : null,
+        typed: emptied.length > 0 ? { accounts, examplesToCheck } : null,
       });
     } else if (again) setJump(null);
   };
@@ -686,7 +698,10 @@ export default function App() {
     flushSync(() => {
       if (undo) {
         setCurrentHoldings(h => withCells(h, cells, 'was'));
-        if (typed) setAccounts(typed);
+        if (typed) {
+          setAccounts(typed.accounts);
+          setExamplesToCheck(typed.examplesToCheck);
+        }
       }
       setJump(null);
     });
@@ -755,6 +770,7 @@ export default function App() {
     lookback,
     threshold,
     accounts,
+    examplesToCheck,
     currentHoldings,
     manualPrices,
     retirement,
@@ -782,7 +798,11 @@ export default function App() {
     }
     if (state.lookback) setLookback(state.lookback);
     if (state.threshold) setThreshold(state.threshold);
-    if (state.accounts) setAccounts(state.accounts);
+    if (state.accounts) {
+      setAccounts(state.accounts);
+      setExamplesToCheck(questionsIn(state));
+    }
+    loadedScenario.current = null;
     if (state.currentHoldings) setCurrentHoldings(state.currentHoldings);
     if (state.manualPrices) setManualPrices(state.manualPrices);
     if (state.retirement) setRetirement(r => ({ ...r, ...state.retirement }));
@@ -809,6 +829,7 @@ export default function App() {
         lookback,
         threshold,
         accounts,
+        examplesToCheck,
         currentHoldings,
       },
     ]);
@@ -821,8 +842,34 @@ export default function App() {
     setTickerInput(s.tickers.join(', '));
     if (s.lookback) setLookback(s.lookback);
     if (s.threshold) setThreshold(s.threshold);
-    if (s.accounts) setAccounts(s.accounts);
+    if (s.accounts) {
+      setAccounts(s.accounts);
+      setExamplesToCheck(questionsIn(s));
+    }
+    loadedScenario.current = s.timestamp;
     if (s.currentHoldings) setCurrentHoldings(s.currentHoldings);
+  };
+
+  // Answers one question, in the plan and in the scenario it came from, which would ask again.
+  const answerExample = (account, keep) => {
+    const answered = plan => ({
+      ...plan,
+      accounts: keep ? plan.accounts : { ...plan.accounts, [account]: 0 },
+      examplesToCheck: questionsIn(plan).filter(a => a !== account),
+    });
+    const next = answered({ accounts, examplesToCheck });
+    const from = scenarios.find(s => s.timestamp === loadedScenario.current);
+    // Rendered first, so focus can move to what is left.
+    flushSync(() => {
+      setAccounts(next.accounts);
+      setExamplesToCheck(next.examplesToCheck);
+      if (from && questionsIn(from).includes(account)) {
+        persistScenarios(scenarios.map(s => (s === from ? answered(s) : s)));
+      }
+    });
+    const left = exampleQuestions.filter(a => a !== account);
+    const following = left[Math.min(exampleQuestions.indexOf(account), left.length - 1)];
+    document.getElementById(following ? keepButtonId(following) : `tab-${tab}`)?.focus();
   };
 
   const deleteScenario = ts => {
@@ -1408,6 +1455,12 @@ export default function App() {
               dismissDamage();
               setDamage(null);
             }}
+          />
+          <ExampleNotice
+            S={S}
+            accounts={exampleQuestions}
+            amounts={accountValues}
+            onAnswer={answerExample}
           />
           {showSharesNotice && (
             <div style={S.staleBanner} role="status" className="sd-noprint">

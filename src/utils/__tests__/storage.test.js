@@ -160,6 +160,7 @@ describe('damaged plan files', () => {
     selectedTemplateId: null,
     extraTemplateIds: ['golden-ratio'],
     comparisonMode: false,
+    examplesToCheck: [],
   };
   it('accepts a complete plan unchanged', () => {
     expect(importPlan(plan(good, [{ name: 'a', ...good }])).state).toMatchObject(good);
@@ -180,6 +181,8 @@ describe('damaged plan files', () => {
     ['extraTemplateIds', 'golden-ratio'],
     ['selectedTemplateId', 7],
     ['comparisonMode', 'yes'],
+    ['examplesToCheck', 'Taxable'],
+    ['examplesToCheck', ['Checking']],
   ])('rejects %s of %j, naming the field', (key, value) => {
     expect(() => importPlan(plan({ ...good, [key]: value }))).toThrow(`Plan ${key}`);
   });
