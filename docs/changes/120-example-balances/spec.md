@@ -1,6 +1,6 @@
 # Spec: example balances never pass as my money
 
-**Status:** Draft
+**Status:** Accepted
 **Intent:** [intent.md](intent.md)
 
 ## Requirements
@@ -117,4 +117,4 @@ Unit tests cover the rest.
 
 Both were answered by the owner in the intent: ask once, and treat scenarios and plan files the same way.
 
-One choice here goes beyond those answers and needs the owner's agreement: an answer is also saved in the scenario it came from.
+On 2026-12-26 the owner also accepted saving an answer in the scenario it came from.
