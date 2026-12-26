@@ -1,6 +1,6 @@
 # Spec: see how my portfolio's value has changed
 
-**Status:** Draft
+**Status:** Accepted
 **Intent:** [intent.md](intent.md)
 
 ## Requirements
@@ -106,7 +106,7 @@ Using the earlier date's shares means that a rebalance alone counts as $0 from h
 - `src/components/ValueHistory.jsx`: the card. No chart library.
 - `src/App.jsx`: saving, pausing and importing.
 
-This is likely to need two pull requests, the first without anything visible or saved: calculations and storage, then the card and the saving. The plan settles it.
+The work is split over several pull requests, set out in the plan. The first adds calculations and storage, with nothing visible or saved.
 
 ## Test values
 
