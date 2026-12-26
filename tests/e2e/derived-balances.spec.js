@@ -83,14 +83,17 @@ test.describe('Account balances', () => {
     await open(page, { accounts: { Taxable: 50000, [TRAD]: 0, 'Roth IRA': 0 } });
     await analyse(page);
     await page.getByRole('tab', { name: /^Trades/ }).click();
-    const row = ticker => page.locator('#panel-trades tr', { hasText: ticker });
+    const row = ticker =>
+      page.locator('#panel-trades table').first().locator('tr', { hasText: ticker });
     await expect(row('SPY')).toContainText('SELL');
     await expect(row('SPY')).toContainText('33.33');
     await expect(row('SPY')).toContainText('$20,000');
     await expect(row('TLT')).toContainText('BUY');
     await expect(row('TLT')).toContainText('221.05');
     await expect(row('TLT')).toContainText('$21,000');
-    await expect(page.getByText('Cash after trades: $0.00')).toBeVisible();
+    await expect(page.getByTestId('account-change').locator('tr', { hasText: 'Cash' })).toHaveText(
+      /^Cash\s*\$1,000 · 1\.3%\s*\$0\.00 · 0\.0%$/
+    );
   });
 
   test('only a typed balance in use counts as an input', async ({ page }) => {

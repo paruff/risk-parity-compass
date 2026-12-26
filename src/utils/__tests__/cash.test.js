@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { CASH, holdingsValue, cashAfterTrades, generateTrades } from '../finance';
+import { CASH, accountBalances, accountChanges, holdingsValue, generateTrades } from '../finance';
 import { getMacroClass } from '../portfolios';
 
 // Hand-computed: Taxable holds 100 SPY @ $500 = $50,000 and $10,000 cash; Roth holds 200 TLT @ $90 = $18,000.
@@ -26,21 +26,17 @@ describe('cash in trades', () => {
   it('does not trade the cash row', () => {
     expect(trades.some(t => t.ticker === CASH)).toBe(false);
   });
-  it('cash after trades = cash - buys + sells, per account', () => {
+  const cashLeft = list =>
+    accountChanges(holdings, accountBalances(holdings, {}, prices), prices, list)
+      .find(a => a.account === 'Taxable')
+      .rows.find(r => r.name === 'Cash').after.value;
+  it('cash after trades = cash - buys + sells', () => {
     // Taxable: sell $5,000 SPY, buy $15,000 TLT => 10,000 + 5,000 - 15,000 = 0
-    expect(cashAfterTrades(holdings, trades).Taxable).toBeCloseTo(0, 2);
-    expect(cashAfterTrades(holdings, trades)['Roth IRA']).toBe(0);
+    expect(cashLeft(trades)).toBe(0);
   });
   it('goes negative when buys exceed cash and sells', () => {
     const big = { Taxable: { SPY: 50_000, TLT: 20_000 } };
-    const t = generateTrades(holdings, big, prices, 78_000, 0.01);
-    expect(cashAfterTrades(holdings, t).Taxable).toBeCloseTo(-10_000, 2);
-  });
-});
-
-describe('cashAfterTrades edge input', () => {
-  it('treats negative stored cash as zero, matching holdingsValue', () => {
-    expect(cashAfterTrades({ Taxable: { [CASH]: -500 } }, []).Taxable).toBe(0);
+    expect(cashLeft(generateTrades(holdings, big, prices, 78_000, 0.01))).toBeCloseTo(-10_000, 2);
   });
 });
 

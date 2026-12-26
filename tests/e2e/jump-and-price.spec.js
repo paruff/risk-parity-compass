@@ -197,7 +197,7 @@ test.describe('Typed prices', () => {
     await expect(page.locator('text=Risk Parity Weights')).toBeVisible({ timeout: 15000 });
     await expect(page.getByText('Inputs changed since the last analysis')).toHaveCount(0);
     await page.getByRole('tab', { name: /^Trades/ }).click();
-    const row = page.locator('#panel-trades tr', { hasText: 'XYZ' });
+    const row = page.locator('#panel-trades table').first().locator('tr', { hasText: 'XYZ' });
     await expect(row).toContainText('SELL');
     await expect(row).toContainText('50.00');
     await expect(row).toContainText('$1,000');

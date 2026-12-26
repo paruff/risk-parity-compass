@@ -35,7 +35,8 @@ import {
   ercWeights,
   taxLocationWaterfall,
   generateTrades,
-  cashAfterTrades,
+  accountChanges,
+  holdingsValue,
   valueByTicker,
   heldTickers,
   unpricedHoldings,
@@ -174,6 +175,8 @@ export default function App() {
   const [targetWeights, setTargetWeights] = useState({});
   const [targetAllocation, setTargetAllocation] = useState({});
   const [trades, setTrades] = useState([]);
+  // Each account before and after `trades`, as it was when they were worked out.
+  const [changes, setChanges] = useState([]);
   const [corrMatrix, setCorrMatrix] = useState({});
   const [riskContrib, setRiskContrib] = useState({});
   const [perfData, setPerfData] = useState({ dates: [], rebalanced: [], buyAndHold: [] });
@@ -370,13 +373,7 @@ export default function App() {
     totalValue,
     threshold
   );
-  // Cash left per account after the trades, only for accounts where cash was entered.
-  const cashLeft = Object.fromEntries(
-    Object.entries(cashAfterTrades(currentHoldings, trades)).filter(
-      ([acct]) => (currentHoldings[acct]?.[CASH] ?? 0) > 0
-    )
-  );
-  const totalCash = Object.values(cashAfterTrades(currentHoldings, [])).reduce((a, b) => a + b, 0);
+  const totalCash = sum(ACCOUNT_TYPES.map(a => holdingsValue(currentHoldings[a]).cash));
 
   // ── Run analysis
   // `list` and `showTab` let a template run on its own tickers without waiting for a render.
@@ -436,7 +433,8 @@ export default function App() {
         const runPrices = { ...newPrices, ...usedManual };
 
         // Balances from the prices just fetched, not from what was on screen.
-        const values = amounts(accountBalances(currentHoldings, accounts, runPrices));
+        const runBalances = accountBalances(currentHoldings, accounts, runPrices);
+        const values = amounts(runBalances);
         const total = sum(values);
         if (!(total > 0)) {
           throw new Error('Nothing you hold has a price, so your accounts are worth $0 here.');
@@ -459,6 +457,7 @@ export default function App() {
         setTargetWeights(weights);
         setTargetAllocation(allocation);
         setTrades(newTrades);
+        setChanges(accountChanges(currentHoldings, runBalances, runPrices, newTrades));
         setRetirementResults(null); // projected from the previous targets
         setCorrMatrix(corr);
         setRiskContrib(rc);
@@ -1095,6 +1094,11 @@ export default function App() {
         .sd-tooltip-trigger:focus-visible { outline: 2px solid #93c5fd; outline-offset: 2px; }
         .sd-input:focus-visible { outline: 2px solid #93c5fd; outline-offset: 2px; }
         .sd-holdings-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(140px, 45%), 1fr)); gap: 10px; }
+        @media (max-width: 480px) {
+          .sd-change tr { display: grid; grid-template-columns: 1fr 1fr; position: relative; }
+          .sd-change th:first-child { grid-column: 1 / -1; border-bottom: none !important; padding-bottom: 0 !important; }
+          .sd-change thead th:first-child { position: absolute; width: 1px; height: 1px; padding: 0 !important; overflow: hidden; clip-path: inset(50%); }
+        }
         @keyframes sd-fall { to { transform: translateY(110vh) rotate(720deg); opacity: 0; } }
         .sd-confetti { animation: sd-fall 1.6s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
         @media (max-width: 1023px) {
@@ -1625,7 +1629,7 @@ export default function App() {
             <TradesTab
               S={S}
               analysisState={analysisState}
-              cashLeft={cashLeft}
+              accountChanges={changes}
               exportState={exportState}
               exportTradesCSV={exportTradesCSV}
               threshold={threshold}

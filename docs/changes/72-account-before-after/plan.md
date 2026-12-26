@@ -67,7 +67,7 @@ The function is pure: `accountChanges(currentHoldings, balances, prices, trades)
   | Accessibility check | No violations |
 
 - [ ] `App.jsx`: call `accountChanges` in `runAnalysis`, with the same prices and balances as the trades, and store the result next to them.
-- [ ] `AccountChange.jsx`: a table with three columns: holding, before, after. It does not use the `sd-table` class, whose fixed first column is for wide tables. Colours are those of the existing Buy and Sell labels.
+- [ ] `AccountChange.jsx`: a table with three columns: holding, before, after. At 480px wide or less, each holding's name goes on a line above its figures, because three columns split amounts such as $661,784 over two lines. The table keeps its roles for screen readers. It does not use the `sd-table` class, whose fixed first column is for wide tables. Colours are those of the existing Buy and Sell labels.
 - [ ] `TradesTab.jsx`: replace the old cards. The shared two-column grid never drops to one column, so the cards get their own that does.
 - [ ] Update the two "Cash after trades" tests.
 
@@ -80,7 +80,7 @@ The function is pure: `accountChanges(currentHoldings, balances, prices, trades)
 
 - **Cards that disagree with the trade list.** Both come from the same trades, and the case 2 test compares the two on the page.
 - **Later edits leaking into the cards.** Case 6 covers this. To prove the test works, briefly use the holdings on screen instead of the stored result and see it fail.
-- **Big numbers on a phone.** "$104,500 · 87.1%" twice in a row is tight at 360px, so the phone tests use case 3, and the figures may wrap onto a second line.
+- **Big numbers on a phone.** "$104,500 · 87.1%" twice in a row is tight at 360px, so the phone tests use case 3, and a percentage may wrap onto a second line. An amount never does, which a test checks, also with $1,234,567.
 - **Size.** The aim is under 400 changed lines, but the tests could take it over. If so, the pull request says by how much and why.
 
 ## Proof
