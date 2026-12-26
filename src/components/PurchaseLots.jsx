@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { fmt } from '../utils/finance';
-import { compareLots, readLot, withLot, withoutLot } from '../utils/lots';
+import { compareLots, parseLots, pasteLots, readLot, withLot, withoutLot } from '../utils/lots';
 import { C } from '../tokens';
 
 const MUTED = { fontSize: 13, color: C.onSurfaceMuted };
@@ -43,6 +43,42 @@ function comparison({ covered, status }, shares) {
         count(covered - shares) === '1' ? 'share' : 'shares'
       } than you hold. If you sold some, update them here.`;
   }
+}
+
+const lotsText = n => `${n} ${n === 1 ? 'lot' : 'lots'}`;
+
+// What the last paste did.
+function PasteResult({ paste: { before, after, changes, kept, skipped }, onUndo }) {
+  return (
+    <>
+      {changes.length === 0 && <div>No lots added.</div>}
+      {changes.map(({ ticker, was, now }) => (
+        <div key={ticker}>
+          {ticker}: {was > 0 ? `${lotsText(was)} replaced with ${now}.` : `${lotsText(now)} added.`}
+        </div>
+      ))}
+      {kept.map(ticker => (
+        <div key={ticker} style={{ color: C.warning }}>
+          {ticker}: not changed, because a row can&apos;t be read.
+        </div>
+      ))}
+      {skipped.length > 0 && (
+        <div style={{ color: C.warning }}>
+          Not added:
+          {skipped.map(({ line, reason }, i) => (
+            <div key={i} style={{ overflowWrap: 'anywhere' }}>
+              {line} ({reason})
+            </div>
+          ))}
+        </div>
+      )}
+      {before !== after && (
+        <button type="button" style={LINK} onClick={onUndo}>
+          Undo
+        </button>
+      )}
+    </>
+  );
 }
 
 function Lots({ S, ticker, lots, onEdit, onDelete }) {
@@ -119,7 +155,18 @@ function Lots({ S, ticker, lots, onEdit, onDelete }) {
 
 // What was paid for the shares in the taxable account. `held` is its { [ticker]: shares }, and
 // `asking` is true when an imported plan had no lots and these may not belong to its holdings.
-export default function PurchaseLots({ S, lots, held, today, asking, onChange, onAnswer }) {
+// `pasted` is what the last paste did, until lots change again.
+export default function PurchaseLots({
+  S,
+  lots,
+  held,
+  today,
+  asking,
+  onChange,
+  onAnswer,
+  pasted,
+  onPaste,
+}) {
   const [draft, setDraft] = useState(EMPTY);
   const [errors, setErrors] = useState({});
   const [editing, setEditing] = useState(null); // { ticker, lot } being changed
@@ -189,6 +236,13 @@ export default function PurchaseLots({ S, lots, held, today, asking, onChange, o
       `delete-lot-${ticker}-${i - 1}`,
       `lots-${ticker}`
     );
+
+  const paste = text => {
+    const read = parseLots(text, today);
+    const { lots: after, changes, kept } = pasteLots(lots, read);
+    setMessage('');
+    onPaste({ before: lots, after, changes, kept, skipped: read.skipped });
+  };
 
   const button = { ...S.btn, width: 'auto', padding: '10px 16px' };
   return (
@@ -286,8 +340,35 @@ export default function PurchaseLots({ S, lots, held, today, asking, onChange, o
             )}
           </div>
         </form>
-        <div role="status" style={{ ...MUTED, minHeight: 20, marginTop: 6 }}>
+        <div
+          role="status"
+          data-testid="lot-message"
+          style={{ ...MUTED, minHeight: 20, marginTop: 6 }}
+        >
           {message}
+        </div>
+        <label style={{ ...S.label, marginTop: 8 }} htmlFor="paste-lots">
+          Paste many lots
+        </label>
+        <textarea
+          id="paste-lots"
+          aria-describedby="paste-lots-help"
+          placeholder="SPY,3/15/2019,40,11200"
+          className="sd-input"
+          style={{ ...S.input, height: 64, fontFamily: 'monospace', fontSize: 14 }}
+          onPaste={e => paste(e.clipboardData.getData('text'))}
+        />
+        <div id="paste-lots-help" style={MUTED}>
+          Rows of ticker, date (month first), shares and total cost. A paste replaces all the lots
+          of each fund in it.
+        </div>
+        <div role="status" data-testid="lots-pasted" style={{ ...MUTED, marginTop: 6 }}>
+          {pasted && (
+            <PasteResult
+              paste={pasted}
+              onUndo={() => thenFocus(() => onChange(pasted.before), 'paste-lots')}
+            />
+          )}
         </div>
         {funds.map(({ ticker, shares, compared }) => (
           <div key={ticker} role="group" aria-label={`${ticker} lots`} style={{ marginTop: 14 }}>
