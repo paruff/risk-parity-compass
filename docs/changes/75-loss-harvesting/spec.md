@@ -1,6 +1,6 @@
 # Spec: see which losses I could use, and what would spoil them
 
-**Status:** Draft
+**Status:** Accepted
 **Intent:** [intent.md](intent.md)
 
 ## Requirements
