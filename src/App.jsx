@@ -202,6 +202,8 @@ export default function App() {
   const [changes, setChanges] = useState([]);
   // Shares in the taxable account at that time, which the lots sold are compared with.
   const [soldFrom, setSoldFrom] = useState({});
+  // And the prices it used, by hand ones included.
+  const [soldAt, setSoldAt] = useState({});
   const [corrMatrix, setCorrMatrix] = useState({});
   const [riskContrib, setRiskContrib] = useState({});
   const [perfData, setPerfData] = useState({ dates: [], rebalanced: [], buyAndHold: [] });
@@ -540,6 +542,7 @@ export default function App() {
         setTrades(newTrades);
         setChanges(accountChanges(currentHoldings, runBalances, runPrices, newTrades));
         setSoldFrom(currentHoldings.Taxable ?? {});
+        setSoldAt(runPrices);
         setRetirementResults(null); // projected from the previous targets
         setCorrMatrix(corr);
         setRiskContrib(rc);
@@ -1791,6 +1794,7 @@ export default function App() {
               lotsToCheck={lotsToCheck}
               onSellFirst={setSellFirst}
               sellFirst={sellFirst}
+              soldAt={soldAt}
               soldFrom={soldFrom}
               threshold={threshold}
               today={localDay()}

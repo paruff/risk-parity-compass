@@ -36,7 +36,7 @@ Under a lot with a loss at risk, the reason is given:
 | Suggested, in an IRA | "The app suggests buying 20 SPY in your Roth IRA. The loss on 20 shares would be gone for good, unless you wait until Jan 27, 2027 to buy." |
 | Suggested, in the taxable account | "… The loss on 20 shares would be postponed, unless you wait until Jan 27, 2027 to buy." |
 | Another lot, bought in the last 30 days | "You bought 10 SPY on Dec 10, 2026. The loss on 10 shares would be postponed, unless you sell those too or wait until Jan 10, 2027 to sell." |
-| A nearly identical fund | "The app suggests buying 10 VOO in your Traditional IRA / 401k. It tracks the same index as SPY, so it may count as the same fund. …" |
+| A nearly identical fund | "The app suggests buying 10 VOO in your Traditional IRA / 401k. SPY and VOO both follow the S&P 500 index, so it may count as the same fund. If it does, the loss …" |
 
 When nothing is at risk, the column shows "None found", never "None" or "Safe".
 
@@ -148,7 +148,7 @@ taxRates: { income: 0.22, longTerm: 0.15, separately: false }, // null for a rat
 - `src/utils/harvest.js`, new and pure: the lots at a loss, the wash-sale check, and the tax saved. The caller passes today's date.
 - `src/utils/same-index.json`, new: the list, with sources.
 - `src/utils/storage.js`: the new field.
-- `src/components/LossCandidates.jsx`, new. `src/components/TaxableGains.jsx`, `src/tabs/TradesTab.jsx`, `src/App.jsx` and `src/components/PlanTools.jsx`: showing and saving.
+- `src/components/LossCandidates.jsx` and `src/components/WashReasons.jsx`, new. `src/components/TaxableGains.jsx`, `src/tabs/TradesTab.jsx`, `src/App.jsx` and `src/components/PlanTools.jsx`: showing and saving.
 - `docs/spec.md`: a contract for the check. `docs/prd.md`, `README.md` and `Known Limitations.md`: updated.
 
 It will be split over several pull requests, set out in the plan.

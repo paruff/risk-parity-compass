@@ -3,7 +3,9 @@ import { C } from '../tokens';
 import AccountChange from '../components/AccountChange';
 import Confetti from '../components/Confetti';
 import ErrorBoundary from '../components/ErrorBoundary';
+import LossCandidates from '../components/LossCandidates';
 import TaxableGains, { GainCell } from '../components/TaxableGains';
+import { lossCandidates, salesAtRisk } from '../utils/harvest';
 import { taxableSales } from '../utils/lots';
 
 export default function TradesTab({
@@ -16,6 +18,7 @@ export default function TradesTab({
   lotsToCheck,
   onSellFirst,
   sellFirst,
+  soldAt,
   soldFrom,
   threshold,
   today,
@@ -24,6 +27,15 @@ export default function TradesTab({
   const sales = taxableSales(trades, { lots, soldFrom, today, sellFirst, asking: lotsToCheck });
   const saleOf = tr =>
     tr.account === 'Taxable' && tr.action === 'SELL' && sales.find(s => s.ticker === tr.ticker);
+  const context = { lots, trades, prices: soldAt, today };
+  const losses = analysisState === 'done' && Object.keys(lots).length > 0 && (
+    <LossCandidates
+      S={S}
+      asking={lotsToCheck}
+      candidates={lossCandidates({ ...context, held: soldFrom })}
+      selling={sales.length > 0}
+    />
+  );
   return (
     <ErrorBoundary>
       <div role="tabpanel" id="panel-trades" aria-labelledby="tab-trades">
@@ -48,6 +60,7 @@ export default function TradesTab({
             <Confetti />
           </div>
         )}
+        {trades.length === 0 && losses}
 
         {analysisState === 'done' && trades.length > 0 && (
           <>
@@ -152,8 +165,16 @@ export default function TradesTab({
             </div>
 
             {sales.length > 0 && (
-              <TaxableGains S={S} sales={sales} sellFirst={sellFirst} onSellFirst={onSellFirst} />
+              <TaxableGains
+                S={S}
+                sales={sales}
+                risk={salesAtRisk(sales, { ...context, sellFirst })}
+                sellFirst={sellFirst}
+                onSellFirst={onSellFirst}
+              />
             )}
+
+            {losses}
 
             <div style={S.cardTitle}>Each account, before and after</div>
             <p style={{ fontSize: 13, color: C.onSurfaceMuted, margin: '4px 0 12px' }}>

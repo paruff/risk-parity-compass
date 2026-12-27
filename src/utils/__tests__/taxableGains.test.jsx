@@ -44,6 +44,7 @@ function show(props) {
         sellFirst="oldest"
         onSellFirst={() => {}}
         soldFrom={{ SPY: 100, TLT: 200 }}
+        soldAt={{ SPY: 620, TLT: 93 }}
         today="2026-12-26"
         {...props}
       />
@@ -62,7 +63,7 @@ function show(props) {
     says: card ? text(card) : '',
   };
 }
-const WASH = 'A loss may not count';
+const WASH = 'No purchase that this app knows about would spoil these losses.';
 
 describe('gains on the Trades tab', () => {
   it('shows case 1, oldest shares first', () => {

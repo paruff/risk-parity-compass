@@ -135,6 +135,7 @@ describe('lossCandidates', () => {
     expect(candidates({})).toEqual({
       rows: [],
       total: { loss: 0, gone: 0, postponed: 0, matches: [] },
+      checked: 0,
       leftOut: [],
       undated: [],
     });
