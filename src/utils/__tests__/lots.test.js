@@ -8,6 +8,7 @@ import {
   pasteLots,
   readLot,
   saleGain,
+  sharesSold,
   totalGains,
   withLot,
   withoutLot,
@@ -93,6 +94,24 @@ describe('saleGain', () => {
   it('counts the whole sale as a gain when the shares cost nothing', () => {
     const gain = sell([{ ...OLD, shares: 100, cost: 0 }]);
     expect(cents(gain)).toEqual([31_000, 0, 31_000]);
+  });
+});
+
+describe('sharesSold', () => {
+  it('gives the lots sold and how much of each, in order', () => {
+    expect(sharesSold([NEW, OLD], { sold: 50, sellFirst: 'oldest' })).toEqual([
+      { lot: OLD, shares: 40 },
+      { lot: NEW, shares: 10 },
+    ]);
+    expect(sharesSold([OLD, NEW], { sold: 50, sellFirst: 'highest' })).toEqual([
+      { lot: NEW, shares: 50 },
+    ]);
+  });
+
+  it('stops at the shares recorded, and returns the very lots given', () => {
+    const [part] = sharesSold([OLD], { sold: 50, sellFirst: 'oldest' });
+    expect(part.shares).toBe(40);
+    expect(part.lot).toBe(OLD);
   });
 });
 

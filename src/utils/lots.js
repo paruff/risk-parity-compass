@@ -65,6 +65,19 @@ export function compareLots(lots = [], shares) {
 const perShare = l => Math.round((l.cost / l.shares) * 1e6);
 const byCost = (a, b) => perShare(b) - perShare(a) || byDate(a, b);
 
+// Which shares a sale takes: [{ lot, shares }], in the order sold. Less than `sold` when the lots
+// don't cover it.
+export function sharesSold(lots, { sold, sellFirst }) {
+  let left = sold;
+  const parts = [];
+  for (const lot of [...lots].sort(sellFirst === 'highest' ? byCost : byDate)) {
+    const shares = Math.min(left, lot.shares);
+    if (shares > 0) parts.push({ lot, shares });
+    left -= shares;
+  }
+  return parts;
+}
+
 // The gain on selling `sold` of the `held` shares today. `known` shares have a cost and `missing`
 // do not. Status is 'known'; 'partial' when some shares held have no cost, which assumes that those
 // with one are sold first; or 'none' or 'more', with no figures, because nothing says what the
@@ -77,8 +90,7 @@ export function saleGain(lots = [], { sold, held, price, today, sellFirst }) {
   let left = sold;
   let long = 0;
   let short = 0;
-  for (const lot of [...lots].sort(sellFirst === 'highest' ? byCost : byDate)) {
-    const shares = Math.min(left, lot.shares);
+  for (const { lot, shares } of sharesSold(lots, { sold, sellFirst })) {
     const gain = shares * price - lot.cost * (shares / lot.shares);
     if (isLongTerm(lot.bought, today)) long += gain;
     else short += gain;
