@@ -1,6 +1,6 @@
 # Plan: see which losses I could use, and what would spoil them
 
-**Status:** Draft
+**Status:** Accepted
 **Spec:** [spec.md](spec.md)
 
 Three pull requests, merged in order. The last closes #75.
