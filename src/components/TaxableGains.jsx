@@ -1,7 +1,9 @@
+import { Fragment } from 'react';
 import { fmt } from '../utils/finance';
 import { totalGains } from '../utils/lots';
 import { C } from '../tokens';
-import { colourOf, signed } from './signedDollars';
+import { colourOf, isZero, signed } from './signedDollars';
+import WashReasons from './WashReasons';
 
 const MUTED = { fontSize: 13, color: C.onSurfaceMuted };
 const TITLE = 'Gains and losses in your taxable account';
@@ -50,15 +52,15 @@ export function GainCell({ sale }) {
 }
 
 // The estimated gain or loss of each suggested sale: { ticker, shares, gain, excess }, where gain is
-// from saleGain, or has the status 'check' while it is not known whose lots these are.
-export default function TaxableGains({ S, sales, sellFirst, onSellFirst }) {
+// from saleGain, or has the status 'check' while it is not known whose lots these are. `risk` is what
+// a wash sale could disallow, from salesAtRisk.
+export default function TaxableGains({ S, sales, risk, sellFirst, onSellFirst }) {
   const total = totalGains(sales.map(s => s.gain));
   const leftOut = [
     total.unknown > 0 &&
       `${total.unknown} ${total.unknown === 1 ? 'sale' : 'sales'} with an unknown gain`,
     total.partial > 0 && 'shares with no recorded cost',
   ].filter(Boolean);
-  const anyLoss = sales.some(({ gain }) => gain.long <= -0.005 || gain.short <= -0.005);
 
   const cell = { ...S.td, padding: '10px 6px', textAlign: 'right' };
   const rowHead = (name, note) => (
@@ -112,7 +114,12 @@ export default function TaxableGains({ S, sales, sellFirst, onSellFirst }) {
                   key={h}
                   role="columnheader"
                   scope="col"
-                  style={{ ...S.th, padding: '8px 6px', textAlign: i > 0 ? 'right' : 'left' }}
+                  style={{
+                    ...S.th,
+                    padding: '8px 6px',
+                    whiteSpace: 'nowrap',
+                    textAlign: i > 0 ? 'right' : 'left',
+                  }}
                 >
                   {h}
                 </th>
@@ -120,18 +127,33 @@ export default function TaxableGains({ S, sales, sellFirst, onSellFirst }) {
             </tr>
           </thead>
           <tbody role="rowgroup">
-            {sales.map(sale => (
-              <tr key={sale.ticker} role="row">
-                {rowHead(`${sale.ticker}, ${fmt.shares(sale.shares)} shares`, caveat(sale))}
-                {sale.gain.total === null ? (
-                  <td role="cell" colSpan={3} style={{ ...cell, color: C.warning }}>
-                    {unknownText(sale)}
-                  </td>
-                ) : (
-                  figures(sale.gain)
-                )}
-              </tr>
-            ))}
+            {sales.map(sale => {
+              const matches = risk.matches.filter(m => m.ticker === sale.ticker);
+              return (
+                <Fragment key={sale.ticker}>
+                  <tr role="row">
+                    {rowHead(`${sale.ticker}, ${fmt.shares(sale.shares)} shares`, caveat(sale))}
+                    {sale.gain.total === null ? (
+                      <td role="cell" colSpan={3} style={{ ...cell, color: C.warning }}>
+                        {unknownText(sale)}
+                      </td>
+                    ) : (
+                      figures(sale.gain)
+                    )}
+                  </tr>
+                  {matches.length > 0 && (
+                    <tr role="row">
+                      <td role="cell" colSpan={4} style={{ ...cell, textAlign: 'left' }}>
+                        <span style={{ color: C.warning }}>
+                          At risk: {signed(-matches.reduce((n, m) => n + m.loss, 0))} of the loss.
+                        </span>{' '}
+                        <WashReasons matches={matches} />
+                      </td>
+                    </tr>
+                  )}
+                </Fragment>
+              );
+            })}
             {total.total !== null && (
               <tr role="row">
                 {rowHead(
@@ -148,10 +170,11 @@ export default function TaxableGains({ S, sales, sellFirst, onSellFirst }) {
         Estimates, using the prices in this analysis and assuming you sell today. Tell your broker
         which shares to sell, or it will use its own rule.
       </p>
-      {anyLoss && (
+      {!isZero(risk.loss) && (
         <p style={{ ...MUTED, margin: '6px 0 0' }}>
-          A loss may not count if you buy the same or a nearly identical fund in any account within
-          30 days before or after. This app does not check that yet.
+          {risk.matches.length > 0
+            ? "This app can't see every purchase: check the list below."
+            : "No purchase that this app knows about would spoil these losses. It can't see everything: check the list below."}
         </p>
       )}
     </div>

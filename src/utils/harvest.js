@@ -3,7 +3,7 @@
 //
 // Lots are { [ticker]: [{ bought, shares, cost }] }, as in lots.js. A sold part is
 // { ticker, lot, shares }, where `lot` is the very object in `lots`.
-import { compareLots, isLongTerm } from './lots';
+import { compareLots, isLongTerm, sharesSold } from './lots';
 import sameIndex from './same-index.json';
 
 const WINDOW = 30; // days before and after the sale
@@ -15,10 +15,14 @@ export function addDays(day, n) {
   return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);
 }
 
+// The index or metal price that both funds follow, if there is one.
+export const sharedIndex = (a, b) =>
+  sameIndex.groups.find(g => g.funds.includes(a) && g.funds.includes(b))?.index ?? null;
+
 // 'same', 'similar' when both follow the same index, or null.
 export function sameFund(a, b) {
   if (a === b) return 'same';
-  return sameIndex.groups.some(g => g.funds.includes(a) && g.funds.includes(b)) ? 'similar' : null;
+  return sharedIndex(a, b) ? 'similar' : null;
 }
 
 // What could replace the shares sold: what is left of taxable lots bought in the window, and every
@@ -98,8 +102,19 @@ export function washSale(sold, { lots, trades, prices, today }) {
   return out;
 }
 
+// The check on every suggested taxable sale, made together. `sales` is from taxableSales in lots.js;
+// one with no figure is left out.
+export function salesAtRisk(sales, { sellFirst, ...context }) {
+  const sold = sales
+    .filter(s => s.gain.total !== null)
+    .flatMap(({ ticker, shares }) =>
+      sharesSold(context.lots[ticker], { sold: shares, sellFirst }).map(p => ({ ticker, ...p }))
+    );
+  return washSale(sold, context);
+}
+
 // Every lot at a loss, largest first, each checked as if only that lot were sold today; `total`
-// checks a sale of them all. `held` is the taxable shares and `prices` the prices of the analysis.
+// checks a sale of them all, and `checked` counts every lot looked at. `held` is the taxable shares and `prices` the prices of the analysis.
 // `leftOut` lists funds whose losses can't be worked out, and `undated` shares of these or similar
 // funds that no lot covers, which may have been bought in the last 30 days.
 export function lossCandidates({ lots, held, prices, trades, today }) {
@@ -132,7 +147,7 @@ export function lossCandidates({ lots, held, prices, trades, today }) {
     .map(([ticker, shares]) => ({ ticker, shares, ...compareLots(lots[ticker], shares) }))
     .filter(f => f.shares > 0 && (f.status === 'fewer' || f.status === 'none'))
     .map(({ ticker, shares, covered }) => ({ ticker, shares: shares - covered }));
-  return { rows, total: washSale(listed, context), leftOut, undated };
+  return { rows, total: washSale(listed, context), checked: sold.length, leftOut, undated };
 }
 
 // The federal tax saved by a loss, set against long-term gains or against income: one or the other,

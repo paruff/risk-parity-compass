@@ -24,7 +24,7 @@ src/
   utils/history.js        value on the dates the app was used: build, add, split a change, check saved data
   utils/lots.js           purchase lots: check, compare with shares held, gain or loss of a sale, read pasted rows
   utils/rmd-tables.json   versioned IRS Uniform Lifetime Table
-  components/             charts (FanChart, DrawdownBacktestChart, TargetChart, ValueHistory, Confetti), AccountChange, PurchaseLots, TaxableGains, ErrorBoundary, Tooltip, RiskContribution, CorrelationMatrix, PerformanceChart, PlanTools
+  components/             charts (FanChart, DrawdownBacktestChart, TargetChart, ValueHistory, Confetti), AccountChange, PurchaseLots, TaxableGains, LossCandidates, WashReasons, ErrorBoundary, Tooltip, RiskContribution, CorrelationMatrix, PerformanceChart, PlanTools
   mocks/handlers.js       MSW handlers for the price snapshot files
   utils/priceSnapshot.js  loads public/prices/<TICKER>.json; builds snapshots from Yahoo charts
 scripts/update-prices.mjs  server-side snapshot refresh (npm run prices:update)

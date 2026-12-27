@@ -58,12 +58,13 @@ The list and the check on suggested sales arrive together, so the app never says
 
 | File | Change |
 |---|---|
-| `src/components/LossCandidates.jsx` | New: the card, reasons and checklist |
+| `src/components/LossCandidates.jsx` | New: the card and checklist |
+| `src/components/WashReasons.jsx` | New: the reasons, for both cards |
 | `src/components/TaxableGains.jsx` | The check on suggested sales, replacing the old note |
 | `src/tabs/TradesTab.jsx`, `src/App.jsx` | Showing the card, with or without trades |
 | `tests/e2e/loss-harvesting.spec.js` | New |
 | `tests/e2e/taxable-gains.spec.js` | The old note's test, changed to the new wording |
-| `README.md`, `Known Limitations.md`, `DESIGN.md` | What it does and can't see |
+| `README.md`, `Known Limitations.md` | What it does and can't see |
 
 - [ ] The analysis also keeps the prices it used, next to its trades and taxable shares, so later price changes on screen can't mix into the figures.
 - [ ] The reasons are written by one shared function, used by both cards.

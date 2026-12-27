@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
+import { layoutProblems } from './helpers/layoutProblems.js';
 import { mockPrices } from './helpers/mockPrices.js';
 
 // Every fund has the same past prices, so the targets are equal shares of the portfolio. With $62,000
@@ -62,7 +63,9 @@ test.describe('Gains and losses of taxable sales', () => {
     expect(await sales(page)).toEqual({ SPY: { shares: 50, gain: '+$13,400' } });
     await expect(rowOf(page, 'SPY')).toContainText('+$13,600');
     await expect(rowOf(page, 'SPY')).toContainText('−$200.00');
-    await expect(card(page)).toContainText('A loss may not count');
+    await expect(card(page)).toContainText(
+      'No purchase that this app knows about would spoil these losses.'
+    );
     await expect(trades(page).filter({ hasText: 'BUY' }).locator('[data-part="gain"]')).toHaveText(
       '–'
     );
@@ -192,31 +195,7 @@ test.describe('Gains and losses of taxable sales', () => {
       });
       await run(page);
       await expect(card(page)).toContainText('Unknown: no lots recorded');
-      const problems = await card(page).evaluate(el => {
-        const found = [];
-        const edge = el.getBoundingClientRect();
-        if (edge.right > window.innerWidth) found.push('off screen');
-        for (const part of [el, ...el.querySelectorAll('*')]) {
-          const { overflowX } = getComputedStyle(part);
-          if (overflowX === 'auto' && part.scrollWidth > part.clientWidth) found.push('scrolls');
-        }
-        const texts = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
-        while (texts.nextNode()) {
-          const headings = texts.currentNode.parentElement.closest('thead');
-          if (headings?.getBoundingClientRect().height < 2) continue;
-          if (texts.currentNode.parentElement.closest('select')) continue;
-          for (const { 0: word, index } of texts.currentNode.data.matchAll(/\S+/g)) {
-            const range = document.createRange();
-            range.setStart(texts.currentNode, index);
-            range.setEnd(texts.currentNode, index + word.length);
-            const boxes = [...range.getClientRects()];
-            if (boxes.length > 1) found.push(`split: ${word}`);
-            if (boxes.some(b => b.right > edge.right)) found.push(`outside: ${word}`);
-          }
-        }
-        return found;
-      });
-      expect(problems).toEqual([]);
+      expect(await layoutProblems(card(page))).toEqual([]);
     });
   }
 });
