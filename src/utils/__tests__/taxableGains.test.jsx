@@ -45,6 +45,7 @@ function show(props) {
         onSellFirst={() => {}}
         soldFrom={{ SPY: 100, TLT: 200 }}
         soldAt={{ SPY: 620, TLT: 93 }}
+        taxRates={{ income: null, longTerm: null, separately: false }}
         today="2026-12-26"
         {...props}
       />

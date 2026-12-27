@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { describe, it, expect } from 'vitest';
 import fc from 'fast-check';
-import { addDays, lossCandidates, sameFund, taxSaved, washSale } from '../harvest';
+import { addDays, cleanTaxRates, lossCandidates, sameFund, taxSaved, washSale } from '../harvest';
 import sameIndex from '../same-index.json';
 
 // Case numbers and figures are from docs/changes/75-loss-harvesting/spec.md, worked by hand.
@@ -251,6 +251,30 @@ describe('taxSaved', () => {
       carried: 0,
     });
   });
+});
+
+describe('cleanTaxRates', () => {
+  const none = { income: null, longTerm: null, separately: false };
+
+  it('keeps a rate of 0, which is not the same as one that is not set', () => {
+    expect(cleanTaxRates({ ...none, longTerm: 0 })).toEqual({ ...none, longTerm: 0 });
+    expect(cleanTaxRates(RATES)).toEqual(RATES);
+    expect(cleanTaxRates({ ...none, separately: true })).toEqual({ ...none, separately: true });
+  });
+
+  it('leaves out only what is not one of the choices', () => {
+    expect(cleanTaxRates({ income: 0.23, longTerm: 0.15, separately: 'yes', x: 1 })).toEqual({
+      income: null,
+      longTerm: 0.15,
+      separately: false,
+    });
+    expect(cleanTaxRates({ income: '0.22', longTerm: 0.2 }).income).toBe(null);
+  });
+
+  it.each([[undefined], [null], ['x'], [[0.22]], [none], [{ income: 22 }]])(
+    'gives null when %j has nothing set',
+    raw => expect(cleanTaxRates(raw)).toBe(null)
+  );
 });
 
 describe('the same-index list', () => {

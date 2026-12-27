@@ -1,4 +1,5 @@
 // Versioned persistence, plan export/import, backup reminder.
+import { cleanTaxRates } from './harvest';
 import { ACCOUNT_TYPES, LOOKBACK_OPTIONS } from './finance';
 import { cleanHistory, isDay, NO_HISTORY } from './history';
 import { cleanLots, SELL_FIRST } from './lots';
@@ -145,13 +146,16 @@ export function cleanManualPrices(value) {
   );
 }
 
-// Purchase lots and the two choices saved with them. What can't be read is left out.
+// Purchase lots and the choices saved with them. What can't be read is left out.
 function cleanLotFields(saved) {
   const fields = { ...saved };
   const { lots, dropped } = cleanLots(saved.lots);
   if (saved.lots !== undefined) fields.lots = lots;
   if (!SELL_FIRST.includes(saved.sellFirst)) delete fields.sellFirst;
   if (saved.lotsToCheck !== true) delete fields.lotsToCheck;
+  const taxRates = cleanTaxRates(saved.taxRates);
+  if (taxRates) fields.taxRates = taxRates;
+  else delete fields.taxRates;
   return { fields, dropped };
 }
 

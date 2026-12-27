@@ -11,6 +11,7 @@ const PRICES = { SPY: 620, VOO: 570, TLT: 93, GLD: 400 };
 const OLD = { bought: '2019-03-15', shares: 40, cost: 11200 };
 const AUGUST = { bought: '2026-08-10', shares: 60, cost: 38400 }; // $20 a share at a loss
 const DECEMBER = { bought: '2026-12-10', shares: 10, cost: 6300 };
+const RATES = { income: 0.22, longTerm: 0.15, separately: false };
 const WITH_ROTH = { Taxable: { SPY: 100 }, 'Roth IRA': { CASH: 100000 } };
 
 async function open(page, plan = {}) {
@@ -18,7 +19,13 @@ async function open(page, plan = {}) {
   const quotes = Object.entries(PRICES).map(([t, price]) => [t, { price, asOf: '2026-12-26' }]);
   await mockPrices(page, CLOSES, undefined, Object.fromEntries(quotes));
   await page.addInitScript(
-    state => localStorage.setItem('rpcompass_state', JSON.stringify(state)),
+    state => {
+      // Only once for each plan, so that a reload keeps what was changed.
+      const text = JSON.stringify(state);
+      if (sessionStorage.getItem(text)) return;
+      sessionStorage.setItem(text, '1');
+      localStorage.setItem('rpcompass_state', text);
+    },
     {
       tickers: ['SPY', 'TLT'],
       accounts: { Taxable: 0, 'Traditional IRA / 401k': 0, 'Roth IRA': 0 },
@@ -29,6 +36,9 @@ async function open(page, plan = {}) {
     }
   );
   await page.goto('/risk-parity-compass/');
+  await run(page);
+}
+async function run(page) {
   // On a phone the button in the sidebar is off screen; the one in the bottom bar comes last.
   const button = page.locator('button', { hasText: '▶ Run Analysis' });
   await (page.viewportSize().width < 1024 ? button.last() : button.first()).click();
@@ -122,9 +132,7 @@ test.describe('Losses you could use', () => {
     await open(page);
     const before = await trades(page);
     await expect(card(page)).toBeVisible();
-    await page.evaluate(() => localStorage.clear());
     await open(page, { lots: {} });
-    // The first script runs again on this load, and the second replaces what it saved.
     await expect(card(page)).toHaveCount(0);
     expect(await trades(page)).toEqual(before);
   });
@@ -162,10 +170,59 @@ test.describe('Losses you could use', () => {
     await expect(card(page).getByRole('table')).toHaveCount(0);
   });
 
+  test('shows the tax saved, and keeps the rates in the browser and in a plan file', async ({
+    page,
+  }) => {
+    // 200 TLT at $140, now $93: a loss of $9,400. Rates of 22% and 15%.
+    const plan = {
+      currentHoldings: { Taxable: { TLT: 200 } },
+      lots: { TLT: [{ bought: '2021-06-15', shares: 200, cost: 28000 }] },
+    };
+    await open(page, plan);
+    const row = rowOf(page, 'TLT, 200 shares');
+    await expect(card(page)).toContainText('Choose your rates');
+    await expect(page.getByRole('alert')).toHaveCount(0); // an older plan opens with no notice
+    expect(await amounts(row)).toEqual(['−$9,400', 'None found']);
+
+    const income = card(page).getByLabel('Federal rate on income');
+    const longTerm = card(page).getByLabel('Federal rate on long-term gains');
+    await longTerm.selectOption('15%');
+    expect(await amounts(row)).toEqual(['−$9,400', 'None found', '$1,410']);
+    await income.selectOption('22%');
+    expect(await amounts(row)).toEqual(['−$9,400', 'None found', '$1,410', '$660.00']);
+    await expect(row).toContainText('$6,400 more would carry over');
+    await card(page).getByLabel('Married, filing separately').check();
+    const after = ['−$9,400', 'None found', '$1,410', '$330.00'];
+    expect(await amounts(row)).toEqual(after);
+    await expect(row).toContainText('$7,900 more would carry over');
+    await expect(card(page)).toContainText('up to $1,500 of other income');
+
+    await page.reload();
+    await run(page);
+    expect(await amounts(row)).toEqual(after);
+
+    const saving = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Export plan' }).click();
+    const file = await (await saving).path();
+    await longTerm.selectOption('0%');
+    expect(await amounts(row)).toEqual(['−$9,400', 'None found', '$0.00', '$330.00']);
+    await income.selectOption('Not set');
+    expect(await amounts(row)).toEqual(['−$9,400', 'None found', '$0.00']);
+    await page.getByLabel('Import plan file').setInputFiles(file);
+    await expect(income).toHaveValue('0.22');
+    expect(await amounts(row)).toEqual(after);
+  });
+
   test('has no accessibility violations', async ({ page }) => {
-    await open(page);
+    await open(page, { taxRates: RATES });
     const table = card(page).getByRole('table', { name: 'Losses you could use' });
-    await expect(table.getByRole('columnheader')).toHaveText(['Lot', 'Loss', 'At risk']);
+    await expect(table.getByRole('columnheader')).toHaveText([
+      'Lot',
+      'Loss',
+      'At risk',
+      'Saves against long-term gains',
+      'Saves against income',
+    ]);
     await expect(table.getByRole('rowheader')).toHaveCount(2);
     const { violations } = await new AxeBuilder({ page }).include('#panel-trades').analyze();
     expect(violations).toEqual([]);
@@ -180,6 +237,7 @@ test.describe('Losses you could use', () => {
       await page.setViewportSize({ width, height: 800 });
       await open(page, {
         prefs: { sharesNoticeSeen: true, fontScale },
+        taxRates: RATES,
         tickers: ['SPY', 'VOO', 'TLT'],
         currentHoldings: { Taxable: { SPY: 10000 }, 'Roth IRA': { CASH: 10000000 } },
         lots: { SPY: [{ ...AUGUST, shares: 9000.1234, cost: 9500000 }] },

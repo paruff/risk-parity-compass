@@ -266,7 +266,9 @@ test.describe('Pasting purchase lots', () => {
 test.describe('Purchase lots in plan files', () => {
   test('come back from an exported plan after the browser is cleared', async ({ page }) => {
     await open(page, { plan: { lots: BOTH, sellFirst: 'highest' } });
-    await expect(page.getByText('Includes your value history and purchase lots.')).toBeVisible();
+    await expect(
+      page.getByText('Includes your value history, purchase lots and tax rates.')
+    ).toBeVisible();
     const [download] = await Promise.all([
       page.waitForEvent('download'),
       page.getByRole('button', { name: 'Export plan' }).click(),

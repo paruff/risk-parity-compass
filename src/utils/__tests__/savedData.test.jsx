@@ -114,9 +114,10 @@ describe('loadSaved', () => {
   });
 
   it('ignores a choice of order it does not know', () => {
-    put(STATE, { sellFirst: 'x', lotsToCheck: 'x' });
+    put(STATE, { sellFirst: 'x', lotsToCheck: 'x', taxRates: { income: 9 } });
     expect(loadSaved()).toMatchObject({ state: {}, damage: null });
     expect(loadSaved().state).not.toHaveProperty('sellFirst');
+    expect(loadSaved().state).not.toHaveProperty('taxRates');
     expect(loadSaved().state).not.toHaveProperty('lotsToCheck');
   });
 

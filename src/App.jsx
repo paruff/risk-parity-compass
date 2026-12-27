@@ -60,6 +60,7 @@ import { getTemplate } from './utils/portfolios';
 import PortfoliosTab from './PortfoliosTab';
 import LearnTab from './LearnTab';
 import { dueModules } from './utils/learning';
+import { NO_RATES } from './utils/harvest';
 import PlanTools from './components/PlanTools';
 import RetirementTab from './tabs/RetirementTab';
 import TradesTab from './tabs/TradesTab';
@@ -179,6 +180,7 @@ export default function App() {
   // ── What was paid for shares in the taxable account (see utils/lots.js)
   const [lots, setLots] = useState(saved.lots ?? {});
   const [sellFirst, setSellFirst] = useState(saved.sellFirst ?? 'oldest');
+  const [taxRates, setTaxRates] = useState(saved.taxRates ?? NO_RATES);
   // True while an imported plan without lots leaves it open whether these belong to its holdings.
   const [lotsToCheck, setLotsToCheck] = useState(saved.lotsToCheck ?? false);
   const [lotsPaste, setLotsPaste] = useState(null); // the last paste: { before, after, ... }, for Undo
@@ -270,6 +272,7 @@ export default function App() {
       manualPrices,
       lots,
       sellFirst,
+      taxRates,
       lotsToCheck,
       retirement,
       selectedTemplateId,
@@ -289,6 +292,7 @@ export default function App() {
     manualPrices,
     lots,
     sellFirst,
+    taxRates,
     lotsToCheck,
     retirement,
     selectedTemplateId,
@@ -870,6 +874,7 @@ export default function App() {
     manualPrices,
     lots,
     sellFirst,
+    taxRates,
     lotsToCheck,
     retirement,
     selectedTemplateId,
@@ -912,6 +917,7 @@ export default function App() {
     if (plan.lots) setLots(plan.lots);
     setLotsToCheck(askAboutLots || (plan.lots !== null && state.lotsToCheck === true));
     if (state.sellFirst) setSellFirst(state.sellFirst);
+    if (state.taxRates) setTaxRates(state.taxRates);
     if (state.manualPrices) setManualPrices(state.manualPrices);
     if (state.retirement) setRetirement(r => ({ ...r, ...state.retirement }));
     setPrefs(p => ({ ...p, ...noticePrefs(state) }));
@@ -1793,9 +1799,11 @@ export default function App() {
               lots={lots}
               lotsToCheck={lotsToCheck}
               onSellFirst={setSellFirst}
+              onTaxRates={setTaxRates}
               sellFirst={sellFirst}
               soldAt={soldAt}
               soldFrom={soldFrom}
+              taxRates={taxRates}
               threshold={threshold}
               today={localDay()}
               trades={trades}
