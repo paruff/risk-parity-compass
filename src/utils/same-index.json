@@ -1,0 +1,48 @@
+{
+  "note": "Funds that track the same index or metal price, so buying one within 30 days of selling another at a loss may count as a wash sale. The IRS has not said which funds are substantially identical. Each source is the fund company's own page or filing.",
+  "checked": "2026-12-27",
+  "groups": [
+    {
+      "index": "S&P 500",
+      "funds": ["SPY", "VOO", "IVV"],
+      "sources": {
+        "SPY": "https://www.ssga.com/us/en/intermediary/etfs/spdr-sp-500-etf-trust-spy",
+        "VOO": "https://personal1.vanguard.com/pub/Pdf/sp968.pdf",
+        "IVV": "https://www.ishares.com/us/products/239726/ishares-core-s-p-500-etf"
+      }
+    },
+    {
+      "index": "Bloomberg US Aggregate Bond",
+      "funds": ["AGG", "SCHZ"],
+      "sources": {
+        "AGG": "https://www.ishares.com/us/products/239458/ishares-core-total-us-bond-market-etf",
+        "SCHZ": "https://www.schwabassetmanagement.com/products/schz"
+      }
+    },
+    {
+      "index": "Bloomberg US Treasury 3-10 Year",
+      "funds": ["VGIT", "SCHR"],
+      "sources": {
+        "VGIT": "https://fund-docs.vanguard.com/F3143.pdf",
+        "SCHR": "https://www.schwabassetmanagement.com/products/schr"
+      }
+    },
+    {
+      "index": "Price of gold",
+      "funds": ["GLD", "IAU", "GLDM"],
+      "sources": {
+        "GLD": "https://www.ssga.com/us/en/intermediary/etfs/spdr-gold-shares-gld",
+        "IAU": "https://www.ishares.com/us/products/239561/ishares-gold-trust-fund",
+        "GLDM": "https://www.ssga.com/us/en/intermediary/etfs/spdr-gold-minishares-trust-gldm"
+      }
+    },
+    {
+      "index": "Price of silver",
+      "funds": ["SLV", "SIVR"],
+      "sources": {
+        "SLV": "https://www.ishares.com/us/products/239855/ishares-silver-trust-fund",
+        "SIVR": "https://www.sec.gov/Archives/edgar/data/1450922/000199937126010350/sivr-10q_033126.htm"
+      }
+    }
+  ]
+}
