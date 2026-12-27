@@ -22,9 +22,9 @@ src/
   utils/longRun.js        1928-2025 proxy map, proxy portfolio path, rolling metrics on it
   utils/long-run-returns.json  annual returns (Damodaran; CPI via FRED), sources recorded in the file
   utils/history.js        value on the dates the app was used: build, add, split a change, check saved data
-  utils/lots.js           purchase lots: check, compare with shares held, gain or loss of a sale
+  utils/lots.js           purchase lots: check, compare with shares held, gain or loss of a sale, read pasted rows
   utils/rmd-tables.json   versioned IRS Uniform Lifetime Table
-  components/             charts (FanChart, DrawdownBacktestChart, TargetChart, ValueHistory, Confetti), AccountChange, ErrorBoundary, Tooltip, RiskContribution, CorrelationMatrix, PerformanceChart, PlanTools
+  components/             charts (FanChart, DrawdownBacktestChart, TargetChart, ValueHistory, Confetti), AccountChange, PurchaseLots, TaxableGains, ErrorBoundary, Tooltip, RiskContribution, CorrelationMatrix, PerformanceChart, PlanTools
   mocks/handlers.js       MSW handlers for the price snapshot files
   utils/priceSnapshot.js  loads public/prices/<TICKER>.json; builds snapshots from Yahoo charts
 scripts/update-prices.mjs  server-side snapshot refresh (npm run prices:update)

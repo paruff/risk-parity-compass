@@ -3,6 +3,7 @@ import { flushSync } from 'react-dom';
 import { fmt } from '../utils/finance';
 import { scaleOf, sinceFirst, steps } from '../utils/history';
 import { C } from '../tokens';
+import { colourOf, isZero, signed } from './signedDollars';
 
 const MUTED = { fontSize: 13, color: C.onSurfaceMuted };
 const PART = { whiteSpace: 'nowrap' };
@@ -16,13 +17,6 @@ const LINK = {
   minWidth: 44,
   padding: '6px 4px',
 };
-
-// Less than half a cent either way is no change, and never "-$0.00".
-const isZero = dollars => Math.abs(dollars) < 0.005;
-const signed = dollars =>
-  isZero(dollars) ? fmt.usd(0) : `${dollars > 0 ? '+' : '−'}${fmt.usd(Math.abs(dollars))}`;
-const colourOf = dollars =>
-  isZero(dollars) ? C.onSurfaceSecondary : dollars > 0 ? C.positiveText : C.negativeText;
 
 function reasonText(notSaving, noPrice) {
   switch (notSaving) {

@@ -3,6 +3,8 @@ import { C } from '../tokens';
 import AccountChange from '../components/AccountChange';
 import Confetti from '../components/Confetti';
 import ErrorBoundary from '../components/ErrorBoundary';
+import TaxableGains, { GainCell } from '../components/TaxableGains';
+import { taxableSales } from '../utils/lots';
 
 export default function TradesTab({
   S,
@@ -10,9 +12,18 @@ export default function TradesTab({
   analysisState,
   exportState,
   exportTradesCSV,
+  lots,
+  lotsToCheck,
+  onSellFirst,
+  sellFirst,
+  soldFrom,
   threshold,
+  today,
   trades,
 }) {
+  const sales = taxableSales(trades, { lots, soldFrom, today, sellFirst, asking: lotsToCheck });
+  const saleOf = tr =>
+    tr.account === 'Taxable' && tr.action === 'SELL' && sales.find(s => s.ticker === tr.ticker);
   return (
     <ErrorBoundary>
       <div role="tabpanel" id="panel-trades" aria-labelledby="tab-trades">
@@ -97,6 +108,7 @@ export default function TradesTab({
                         'Account',
                         'Shares',
                         'Amount',
+                        'Est. gain or loss',
                         'Current Allocation',
                         'Target Allocation',
                         'Off Target',
@@ -126,6 +138,9 @@ export default function TradesTab({
                         <td style={{ ...S.td, color: C.onSurfaceMuted }}>{tr.account}</td>
                         <td style={S.td}>{fmt.shares(tr.shares)}</td>
                         <td style={S.td}>{fmt.usd(tr.dollarAmount)}</td>
+                        <td data-part="gain" style={S.td}>
+                          <GainCell sale={saleOf(tr)} />
+                        </td>
                         <td style={S.td}>{fmt.pct(tr.currentWeight)}</td>
                         <td style={{ ...S.td, color: C.focus }}>{fmt.pct(tr.targetWeight)}</td>
                         <td style={{ ...S.td, color: C.negativeText }}>{fmt.pct(tr.drift)}</td>
@@ -135,6 +150,10 @@ export default function TradesTab({
                 </table>
               </div>
             </div>
+
+            {sales.length > 0 && (
+              <TaxableGains S={S} sales={sales} sellFirst={sellFirst} onSellFirst={onSellFirst} />
+            )}
 
             <div style={S.cardTitle}>Each account, before and after</div>
             <p style={{ fontSize: 13, color: C.onSurfaceMuted, margin: '4px 0 12px' }}>

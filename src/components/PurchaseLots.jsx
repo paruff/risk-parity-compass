@@ -285,8 +285,8 @@ export default function PurchaseLots({
             : `Purchase lots: ${wrong} ${wrong === 1 ? "fund doesn't" : "funds don't"} match your shares`}
         </summary>
         <div style={{ ...MUTED, marginBottom: 12 }}>
-          What you paid for these shares, as your broker reports it. Gains on the Trades tab are
-          coming in a later update.
+          What you paid for these shares, as your broker reports it. Used to estimate gains on the
+          Trades tab.
         </div>
         <form noValidate onSubmit={submit}>
           {/* One box per row on a phone, where a date needs the width. */}

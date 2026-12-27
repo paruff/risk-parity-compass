@@ -94,6 +94,25 @@ export function saleGain(lots = [], { sold, held, price, today, sellFirst }) {
   };
 }
 
+// Each suggested sale in the taxable account with its gain: [{ ticker, shares, gain, excess }].
+// `soldFrom` is the shares held when the trades were worked out, and `excess` is how many more the
+// lots have. While `asking` whose lots these are, every gain has the status 'check'.
+export function taxableSales(trades, { lots, soldFrom, today, sellFirst, asking }) {
+  return trades
+    .filter(t => t.account === 'Taxable' && t.action === 'SELL')
+    .map(({ ticker, shares, price }) => {
+      const held = soldFrom[ticker] ?? 0;
+      const own = asking ? [] : lots[ticker];
+      const gain = saleGain(own, { sold: shares, held, price, today, sellFirst });
+      return {
+        ticker,
+        shares,
+        gain: asking ? { ...gain, status: 'check' } : gain,
+        excess: compareLots(own, held).covered - held,
+      };
+    });
+}
+
 // The figures of several sales added up, without those that are unknown. `partial` counts sales
 // where some of the shares sold have no cost.
 export function totalGains(sales) {

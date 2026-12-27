@@ -119,7 +119,7 @@ test.describe('Each account before and after the trades', () => {
 
   test('reads as a table, with no accessibility violations', async ({ page }) => {
     await openTrades(page);
-    const table = page.getByRole('table', { name: 'Taxable' });
+    const table = page.getByRole('table', { name: 'Taxable', exact: true });
     await expect(table.getByRole('columnheader')).toHaveText(['Holding', 'Before', 'After']);
     await expect(table.getByRole('rowheader')).toHaveText([/^SPY/, /^TLT/, /^VNQ/, /^Cash/]);
     const { violations } = await new AxeBuilder({ page }).include('#panel-trades').analyze();

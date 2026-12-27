@@ -51,12 +51,15 @@ A balance is typed only for an account with no shares or cash entered.
 | FR-23a | Each change is split into what came from prices and what came from changes to my holdings | O7, O9 | [#73](https://github.com/paruff/risk-parity-compass/issues/73) |
 | FR-23b | Example balances, incomplete totals and scenarios are never saved as history | O7, O9 | [#73](https://github.com/paruff/risk-parity-compass/issues/73) |
 | FR-23c | The history stays in the browser and in plan files I export; I can delete one value or all of them | O5 | [#73](https://github.com/paruff/risk-parity-compass/issues/73) |
+| FR-24 | I can record the date, shares and cost of each purchase in my taxable account, one at a time or by pasting many | O11 | [#74](https://github.com/paruff/risk-parity-compass/issues/74) |
+| FR-24a | Each suggested taxable sale shows its estimated long-term and short-term gain or loss, for the oldest or the highest-cost shares | O7, O11 | [#74](https://github.com/paruff/risk-parity-compass/issues/74) |
+| FR-24b | A gain is never guessed: shares with no recorded cost, and lots that don't match my shares, are named | O7, O11 | [#74](https://github.com/paruff/risk-parity-compass/issues/74) |
+| FR-24c | Lots stay in the browser and in plan files I export | O5 | [#74](https://github.com/paruff/risk-parity-compass/issues/74) |
 
 ## Planned
 
 | ID | Requirement | Outcome | Milestone | Issue |
 |---|---|---|---|---|
-| FR-24 | Purchase lots (date, shares, cost) recorded; each taxable sale shows its gain or loss | O11 | [M10](https://github.com/paruff/risk-parity-compass/milestone/11) | [#74](https://github.com/paruff/risk-parity-compass/issues/74) |
 | FR-25 | Loss-harvesting candidates, with wash-sale warnings across all accounts | O11 | [M10](https://github.com/paruff/risk-parity-compass/milestone/11) | [#75](https://github.com/paruff/risk-parity-compass/issues/75) |
 | FR-26 | Room for gains in the 0% long-term capital-gains bracket | O11 | [M10](https://github.com/paruff/risk-parity-compass/milestone/11) | [#76](https://github.com/paruff/risk-parity-compass/issues/76) |
 | FR-27 | A second price source when the first fails | O10 | [M11](https://github.com/paruff/risk-parity-compass/milestone/12) | [#77](https://github.com/paruff/risk-parity-compass/issues/77) |
