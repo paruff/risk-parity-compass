@@ -26,10 +26,11 @@
 - **Not financial, tax, or legal advice** — every retirement metric is a planning estimate. Historical and simulated results do not guarantee future outcomes. Verify RMDs and tax figures with a qualified advisor.
 - **RMD rules may change** — the IRS Uniform Lifetime Table is versioned (`RMD_TABLE_VERSION` exposed in UI), but future legislation could change eligibility ages or factors.
 - **State taxes ignored** — the engine only models federal tax brackets. State income taxes vary widely and can materially affect net withdrawals.
+- **Gains on taxable sales are estimates** — they use the analysis's price and assume you sell today, so your broker's figures will differ, and also if it sells different shares from the ones chosen here. Where only some shares have a recorded cost, those are assumed to be sold first. Selling the highest-cost shares first gives the smallest gain but not always the lowest tax, because short-term gains are usually taxed more. Inherited or gifted shares and the average-cost method follow other rules and are not covered. After a share split, lots need updating by hand.
 
 ## Features Not Yet Implemented
 - **RMDs are implemented** (IRS Uniform Lifetime Table, versioned); they cover Traditional IRA/401k only and assume the account owner's own age.
-- **Tax-loss and tax-gain harvesting** — you can record purchase dates and costs for the taxable account, but the app does not use them yet, so it cannot show gains or losses, harvesting candidates or wash sales. Suggested sales in a taxable account may realise a gain, and suggested purchases in any account may cause a wash sale.
+- **Tax-loss and tax-gain harvesting** — the app estimates the gain or loss of a suggested sale from the purchase lots you record, but it does not work out the tax, list harvesting candidates or check for wash sales. Suggested purchases in any account may cause a wash sale.
 - **Roth conversion optimization** — you can enter a yearly conversion amount in bracket-fill mode and it is capped to the unused bracket room, but the app does not recommend an amount, model the tax paid on it, or look across years.
 - **Social Security optimization** — claiming strategy (when to claim) is not modeled.
 - **PDF export** — "Download PDF" opens the browser print dialog (print stylesheet, light background); choose "Save as PDF". No PDF library is bundled.
