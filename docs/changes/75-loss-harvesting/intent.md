@@ -1,6 +1,6 @@
 # Intent: see which losses I could use, and what would spoil them
 
-**Status:** Draft
+**Status:** Accepted
 **Issue:** [#75](https://github.com/paruff/risk-parity-compass/issues/75)
 
 ## Problem
@@ -58,13 +58,13 @@ I can see each taxable lot that is at a loss, how large the loss is and roughly 
 - Tracking losses carried over from earlier years, or gains and losses already taken this year.
 - Reminding me when the 30 days are over.
 
-## Open questions
+## Questions, answered by the owner on 2026-12-27
 
-- **How is the tax effect worked out?** Suggestion: I enter two federal rates, one for income and one for long-term gains. The app then shows what a loss saves against each, because it doesn't know what other gains I have. Without the rates it shows only the loss. The other way is to ask for my filing status and income and work out the rates, which #76 will need anyway but is more to enter and to keep up to date each year.
-- **Which funds count as nearly identical?** The IRS gives no list. Suggestion: warn for the same ticker, and for a short built-in list of funds that track the same index, such as SPY, VOO and IVV, worded as "may count". Funds that track different indexes, such as VTI and SPY, get no warning.
-- **What about purchases the app can't see?** It knows the dates of my taxable lots and its own suggested purchases, but not what I bought in an IRA last week. Suggestion: show a short list of things to check myself. The other way is to let me record recent purchases in other accounts, which catches more but is more to enter.
-- **Which losses are listed?** Suggestion: every lot at a loss, largest first, with a total. A minimum size would shorten the list, but what is worth the effort differs from person to person.
-- **Where does it go?** Suggestion: on the Trades tab after an analysis, below the gains and losses, because the warnings depend on the suggested purchases. It would also show when no trades are needed.
+- **How the tax effect is worked out:** I enter two federal rates, one for income and one for long-term gains. The app shows what a loss saves against each, because it doesn't know what other gains I have. Without the rates it shows only the loss.
+- **Which funds count as nearly identical:** the same ticker, and a short built-in list of funds that track the same index, such as SPY, VOO and IVV, worded as "may count". Funds that track different indexes get no warning.
+- **Purchases the app can't see:** a short list of things for me to check myself.
+- **Which losses are listed:** every lot at a loss, largest first, with a total.
+- **Where it goes:** on the Trades tab after an analysis, below the gains and losses. It also shows when no trades are needed.
 
 ## Sources
 
