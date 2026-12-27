@@ -4,6 +4,8 @@ import {
   cleanLots,
   compareLots,
   isLongTerm,
+  parseLots,
+  pasteLots,
   readLot,
   saleGain,
   totalGains,
@@ -236,6 +238,87 @@ describe('withLot and withoutLot', () => {
 
   it('leaves no empty fund behind', () => {
     expect(withoutLot({ SPY: [OLD], VNQ }, 'SPY', OLD)).toEqual({ VNQ });
+  });
+});
+
+describe('parseLots', () => {
+  const parse = text => parseLots(text, TODAY);
+
+  it.each([
+    ['commas', 'SPY,2019-03-15,40,11200\nspy, 2026-08-10, 60, 38400.00'],
+    ['tabs', 'SPY\t3/15/2019\t40\t$11,200.00\r\nSPY\t08/10/2026\t60\t38,400\n\n'],
+    ['month names', 'SPY,Mar-15-2019,40,11200\nSPY,aug-10-2026,60,38400'],
+    ['quoted amounts', 'SPY,3/15/2019,40,"$11,200.00"\nSPY,8/10/2026,60,"38,400"'],
+    ['a heading', 'Ticker,Date,Shares,Cost\nSPY,2019-03-15,40,11200\nSPY,2026-08-10,60,38400'],
+    [
+      'another heading',
+      'Symbol\tAcquired\tQuantity\tBasis\nSPY\t3/15/2019\t40\t11200\nSPY\t8/10/2026\t60\t38400',
+    ],
+  ])('reads rows with %s', (_, text) => {
+    expect(parse(text)).toEqual({ lots: { SPY: [OLD, NEW] }, skipped: [] });
+  });
+
+  it('puts the lots of each fund in date order', () => {
+    const { lots } = parse(
+      'SPY,2026-08-10,60,38400\nTLT,2021-06-15,200,28000\nSPY,2019-03-15,40,11200'
+    );
+    expect(lots).toEqual({
+      SPY: [OLD, NEW],
+      TLT: [{ bought: '2021-06-15', shares: 200, cost: 28_000 }],
+    });
+  });
+
+  it.each([
+    ['CASH,2019-03-15,40,11200', 'not a ticker'],
+    ['S P Y,2019-03-15,40,11200', 'not a ticker'],
+    ['SPY,Various,40,11200', 'not a date'],
+    ['SPY,2/30/2026,40,11200', 'not a date'],
+    ['SPY,15/3/2019,40,11200', 'not a date'],
+    ['SPY,3/15/19,40,11200', 'not a date'],
+    ['SPY,Foo-15-2019,40,11200', 'not a date'],
+    ['SPY,12/27/2026,40,11200', 'date in the future'],
+    ['SPY,2019-03-15,0,11200', 'shares not above 0'],
+    ['SPY,2019-03-15,-40,11200', 'shares not above 0'],
+    ['SPY,2019-03-15,40,-5', 'cost not a number'],
+    ['SPY,2019-03-15,40', 'cost not a number'],
+    ['SPY,2019-03-15,40,11,200', 'unclear number'],
+    ['SPY,2019-03-15,40,$11,200.00', 'unclear number'],
+    ['SPY,2019-03-15,1,040,11200', 'unclear number'],
+  ])('refuses "%s"', (line, reason) => {
+    const { lots, skipped } = parse(line);
+    expect(lots).toEqual({});
+    expect(skipped).toMatchObject([{ line, reason }]);
+  });
+});
+
+describe('pasteLots', () => {
+  const paste = (lots, text) => pasteLots(lots, parseLots(text, TODAY));
+
+  it('replaces the lots of each fund pasted, and leaves the others', () => {
+    const out = paste({ SPY: [NEW], VNQ }, 'SPY,2019-03-15,40,11200\nTLT,2021-06-15,200,28000');
+    expect(out).toEqual({
+      lots: { SPY: [OLD], VNQ, TLT: [{ bought: '2021-06-15', shares: 200, cost: 28_000 }] },
+      changes: [
+        { ticker: 'SPY', was: 1, now: 1 },
+        { ticker: 'TLT', was: 0, now: 1 },
+      ],
+      kept: [],
+    });
+  });
+
+  it('gives the same lots when pasted twice', () => {
+    const text = 'SPY,2019-03-15,40,11200\nSPY,2026-08-10,60,38400';
+    expect(paste(paste({}, text).lots, text).lots).toEqual({ SPY: [OLD, NEW] });
+  });
+
+  it('leaves a fund as it was when one of its rows cannot be read', () => {
+    const before = { SPY: [OLD] };
+    const out = paste(
+      before,
+      'SPY,2026-08-10,60,38400\nspy,Various,5,100\nTotal,,65,38500\nTLT,x,1,1\nTLT,2021-06-15,1,1'
+    );
+    expect(out).toEqual({ lots: before, changes: [], kept: ['SPY', 'TLT'] });
+    expect(out.lots).toBe(before);
   });
 });
 

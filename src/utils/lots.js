@@ -5,7 +5,7 @@
 // whole lot. Dates are YYYY-MM-DD text.
 import { CASH } from './finance';
 import { isDay } from './history';
-import { amountOf } from './pasteHoldings';
+import { amountOf, cellsOf, isSplitNumber } from './pasteHoldings';
 import { TICKER } from './priceSnapshot';
 
 export const SELL_FIRST = ['oldest', 'highest'];
@@ -123,6 +123,62 @@ export function readLot(typed, today) {
   if (!(cost >= 0)) errors.cost = 'Enter the cost of the whole lot, $0 or more.';
   const ok = Object.keys(errors).length === 0;
   return { ticker, lot: ok ? { bought, shares, cost } : null, errors };
+}
+
+const MONTHS = 'jan feb mar apr may jun jul aug sep oct nov dec'.split(' ');
+// 2019-03-15, 3/15/2019 (month first) or Mar-15-2019, as YYYY-MM-DD. Anything else comes back as is.
+function dayOf(text) {
+  const [, month, day, year] =
+    text.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/) ??
+    text.match(/^([a-z]{3})-(\d{1,2})-(\d{4})$/i) ??
+    [];
+  if (!year) return text;
+  const number = /\d/.test(month) ? month : String(MONTHS.indexOf(month.toLowerCase()) + 1);
+  return [year, number.padStart(2, '0'), day.padStart(2, '0')].join('-');
+}
+
+function whyNot(errors, bought) {
+  if (errors.ticker) return 'not a ticker';
+  if (errors.bought) return isDay(bought) ? 'date in the future' : 'not a date';
+  return errors.shares ? 'shares not above 0' : 'cost not a number';
+}
+
+// Reads rows of ticker, date, shares and total cost, with or without a heading row. Returns lots by
+// ticker, and `skipped` rows as { ticker, line, reason }.
+export function parseLots(text, today) {
+  const lots = {};
+  const skipped = [];
+  const lines = text.split(/\r?\n/).filter(l => l.trim());
+  lines.forEach((line, i) => {
+    const [symbol = '', date = '', shares = '', cost = '', next = ''] = cellsOf(line);
+    if (i === 0 && /^(shares|quantity|qty)$/i.test(shares)) return;
+    const bought = dayOf(date);
+    const { ticker, lot, errors } = readLot({ ticker: symbol, bought, shares, cost }, today);
+    const unclear = isSplitNumber(line, next);
+    if (lot && !unclear) {
+      lots[ticker] = [...(lots[ticker] ?? []), lot].sort(byDate);
+    } else {
+      const reason = unclear ? 'unclear number' : whyNot(errors, bought);
+      skipped.push({ ticker, line: line.trim().replace(/\t/g, ' '), reason });
+    }
+  });
+  return { lots, skipped };
+}
+
+// Replaces the lots of each fund whose rows could all be read. `changes` lists those funds with how
+// many lots each had and has; `kept` lists funds left as they were because of a row skipped.
+export function pasteLots(lots, { lots: pasted, skipped }) {
+  const unread = new Set(skipped.map(s => s.ticker));
+  const ready = Object.entries(pasted).filter(([ticker]) => !unread.has(ticker));
+  return {
+    lots: ready.length > 0 ? { ...lots, ...Object.fromEntries(ready) } : lots,
+    changes: ready.map(([ticker, list]) => ({
+      ticker,
+      was: lots[ticker]?.length ?? 0,
+      now: list.length,
+    })),
+    kept: [...unread].filter(ticker => lots[ticker] || pasted[ticker]),
+  };
 }
 
 export const withLot = (lots, ticker, lot) => ({

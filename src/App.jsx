@@ -181,6 +181,7 @@ export default function App() {
   const [sellFirst, setSellFirst] = useState(saved.sellFirst ?? 'oldest');
   // True while an imported plan without lots leaves it open whether these belong to its holdings.
   const [lotsToCheck, setLotsToCheck] = useState(saved.lotsToCheck ?? false);
+  const [lotsPaste, setLotsPaste] = useState(null); // the last paste: { before, after, ... }, for Undo
   const updateLots = next => {
     setLots(next);
     if (Object.keys(next).length === 0) setLotsToCheck(false);
@@ -1696,6 +1697,12 @@ export default function App() {
                   today={localDay()}
                   asking={lotsToCheck}
                   onChange={updateLots}
+                  // Any later change, here or by an import, ends the offer to undo.
+                  pasted={lotsPaste?.after === lots ? lotsPaste : null}
+                  onPaste={paste => {
+                    setLotsPaste(paste);
+                    updateLots(paste.after);
+                  }}
                   onAnswer={keep => {
                     if (!keep) setLots({});
                     setLotsToCheck(false);

@@ -11,12 +11,17 @@ export const amountOf = text => {
   return NUMBER.test(amount) ? parseFloat(amount.replace(/[$,]/g, '')) : NaN;
 };
 
-function cellsOf(line) {
+// The cells of one pasted row, split at tabs if it has any, or else at commas.
+export function cellsOf(line) {
   const cells = line.includes('\t')
     ? line.split('\t').map(c => c.trim().replace(/^"(.*)"$/, '$1'))
     : [...line.matchAll(/(?:^|,)\s*(?:"([^"]*)"|([^,]*))/g)].map(m => m[1] ?? m[2]);
   return cells.map(c => c.trim());
 }
+
+// An unquoted "1,000" in a CSV row arrives as "1" and "000", so a number after the last cell
+// expected makes the row unclear.
+export const isSplitNumber = (line, next) => !line.includes('\t') && /^\d+(\.\d+)?$/.test(next);
 
 // Returns { rows: [{ account, ticker, shares }], skipped: [{ line, reason }] }
 export function parseHoldings(text) {
@@ -28,8 +33,7 @@ export function parseHoldings(text) {
     if (i === 0 && /^(shares|quantity|amount)$/i.test(amount)) return; // header
     const account = ACCOUNT_TYPES.find(a => a.toLowerCase() === name.toLowerCase());
     const ticker = symbol.toUpperCase();
-    // An unquoted "1,000" in a CSV row arrives as "1" and "000", so a number after it is unclear.
-    const splitNumber = !line.includes('\t') && /^\d+(\.\d+)?$/.test(next);
+    const splitNumber = isSplitNumber(line, next);
     let reason = null;
     if (!account) reason = 'unknown account';
     else if (!TICKER.test(ticker)) reason = 'not a ticker';
