@@ -113,7 +113,7 @@ Pre-commit runs Lefthook + lint-staged on staged files. CI runs every gate plus 
 
 ## Roadmap
 
-Next is a portfolio defined by its shares, then clearer rebalancing, then tax-loss and tax-gain harvesting. See [`docs/roadmap.md`](docs/roadmap.md) for the order and reasons, and [GitHub milestones](https://github.com/paruff/risk-parity-compass/milestones) for progress.
+Next is getting the app ready for the Risk Parity Radio community: answers that are right, and that a newcomer can reach without help. After that come rebalancing at a lower tax cost, then more spending rules. See [`docs/roadmap.md`](docs/roadmap.md) for the order and reasons, and [GitHub milestones](https://github.com/paruff/risk-parity-compass/milestones) for progress.
 
 Headline historical metrics now rest on proxy history for most portfolios; read [`Known Limitations.md`](Known%20Limitations.md) for what the proxies cannot represent.
 

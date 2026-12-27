@@ -4,13 +4,13 @@ What comes next, and why in that order. **Progress lives in [GitHub milestones](
 
 | When | Milestone | Outcome | Why now |
 |---|---|---|---|
-| **Now** | [M8](https://github.com/paruff/risk-parity-compass/milestone/9): Portfolio defined by shares | O8 | Everything else depends on values you can trust. Today a typed balance goes stale when prices move. |
-| **Next** | [M9](https://github.com/paruff/risk-parity-compass/milestone/10): See and rebalance | O9 | The everyday use: see the drift, make the trades. |
-| **Next** | [M10](https://github.com/paruff/risk-parity-compass/milestone/11): Tax-loss and tax-gain harvesting | O11 | Rebalancing in a taxable account has a tax cost the app doesn't show. Needs M8, because lots are shares with a date and a cost. |
-| **Next** | [M11](https://github.com/paruff/risk-parity-compass/milestone/12): Ready for the Risk Parity Radio community | O10 | Must finish before the announcement, including the price source's terms. |
-| **Later** | [M12](https://github.com/paruff/risk-parity-compass/milestone/13): Spending rules | O1 | More choice for people already drawing down. |
+| **Now** | [M11](https://github.com/paruff/risk-parity-compass/milestone/12): Ready for the Risk Parity Radio community | O10 | The answers have to be right before anyone relies on them ([Goal 1](https://github.com/paruff/risk-parity-compass/issues/142)), then a newcomer has to reach them without help ([Goal 2](https://github.com/paruff/risk-parity-compass/issues/143)). Must finish before the app is announced to the community, including the price source's terms. |
+| **Next** | [M10](https://github.com/paruff/risk-parity-compass/milestone/11): Tax-loss and tax-gain harvesting | O11 | Rebalancing should cost as little tax as possible ([Goal 3](https://github.com/paruff/risk-parity-compass/issues/144)). After M11, because trades should aim at the right target before they are made cheaper. |
+| **Later** | [M12](https://github.com/paruff/risk-parity-compass/milestone/13): Spending rules | O1 | More choice for people already drawing down ([Goal 4](https://github.com/paruff/risk-parity-compass/issues/145)). |
 
-M1 to M7 have shipped; see the [closed milestones](https://github.com/paruff/risk-parity-compass/milestones?state=closed).
+The order follows the goals, lowest number first. The exception is [Goal 5](https://github.com/paruff/risk-parity-compass/issues/146), helping people find the app, which can start once Goal 2 is done.
+
+M1 to M9 have shipped; see [M8](https://github.com/paruff/risk-parity-compass/milestone/9), [M9](https://github.com/paruff/risk-parity-compass/milestone/10) and the [closed milestones](https://github.com/paruff/risk-parity-compass/milestones?state=closed).
 
 ## Not scheduled
 
