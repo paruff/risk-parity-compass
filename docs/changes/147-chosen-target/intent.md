@@ -1,6 +1,6 @@
 # Intent: my target is the weights I chose
 
-**Status:** Draft
+**Status:** Accepted
 **Issue:** [#147](https://github.com/paruff/risk-parity-compass/issues/147)
 
 ## Problem
@@ -49,14 +49,11 @@ My target is the weights I load or type in. It stays the same until I change it.
 - Re-checking the templates' published weights ([#79](https://github.com/paruff/risk-parity-compass/issues/79)).
 - A separate trade trigger for each fund.
 
-## Decided by the owner on 2026-12-27
+## Questions, answered by the owner on 2026-12-27
 
 - **What "target" means:** the weights I load or type in.
 - **What happens to equal risk:** a "Suggest equal-risk weights" button fills in weights for me to accept or change. After that they stay fixed like any others.
-
-## Open questions
-
-- **What do existing plans show?** Suggested: keep their present weights, labelled "Equal risk, from your earlier plan", and ask once whether to keep them.
-- **What if I add a fund without a weight?** Suggested: it starts at 0% and the app asks for weights before it suggests trades.
-- **Can cash have a target?** Suggested: yes. Golden Ratio includes 6% cash, which the app stands in for with BIL today.
-- **What happens to a fund I hold that isn't in my target?** Suggested: as now, its target is 0% and it appears as a suggested sale.
+- **What existing plans show:** they keep equal-risk weights, labelled "Equal risk, from your earlier plan", and the app asks once whether to keep them.
+- **A fund I add without a weight:** it starts at 0%, and the app asks for weights before it suggests trades.
+- **Cash:** it can have a target.
+- **A fund I hold that isn't in my target:** as now, its target is 0% and it appears as a suggested sale.
