@@ -7,8 +7,26 @@ import { compareLots, isLongTerm, sharesSold } from './lots';
 import sameIndex from './same-index.json';
 
 const WINDOW = 30; // days before and after the sale
-const INCOME_LIMIT = 3000; // dollars of other income a loss can offset in a year
 const TAXABLE = 'Taxable';
+
+// Federal rates, unchanged from 2025 to 2026. `null` is a rate that isn't set.
+export const INCOME_RATES = [0, 0.1, 0.12, 0.22, 0.24, 0.32, 0.35, 0.37];
+export const LONG_TERM_RATES = [0, 0.15, 0.2];
+export const NO_RATES = { income: null, longTerm: null, separately: false };
+
+// Saved rates, checked: a rate that isn't one of the choices is not set. Null when nothing is set.
+export function cleanTaxRates(raw) {
+  const rates = {
+    income: INCOME_RATES.includes(raw?.income) ? raw.income : null,
+    longTerm: LONG_TERM_RATES.includes(raw?.longTerm) ? raw.longTerm : null,
+    separately: raw?.separately === true,
+  };
+  const any = rates.income !== null || rates.longTerm !== null || rates.separately;
+  return any ? rates : null;
+}
+
+// Dollars of other income that losses can offset in a year.
+export const incomeLimit = separately => (separately ? 1500 : 3000);
 
 export function addDays(day, n) {
   const [y, m, d] = day.split('-').map(Number);
@@ -153,7 +171,7 @@ export function lossCandidates({ lots, held, prices, trades, today }) {
 // The federal tax saved by a loss, set against long-term gains or against income: one or the other,
 // not both. Rates are fractions, or null when not set. `carried` is what is over the income limit.
 export function taxSaved(counts, { income, longTerm, separately }) {
-  const limit = separately ? INCOME_LIMIT / 2 : INCOME_LIMIT;
+  const limit = incomeLimit(separately);
   const known = income !== null;
   return {
     gains: longTerm === null ? null : counts * longTerm,

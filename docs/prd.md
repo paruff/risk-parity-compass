@@ -55,12 +55,15 @@ A balance is typed only for an account with no shares or cash entered.
 | FR-24a | Each suggested taxable sale shows its estimated long-term and short-term gain or loss, for the oldest or the highest-cost shares | O7, O11 | [#74](https://github.com/paruff/risk-parity-compass/issues/74) |
 | FR-24b | A gain is never guessed: shares with no recorded cost, and lots that don't match my shares, are named | O7, O11 | [#74](https://github.com/paruff/risk-parity-compass/issues/74) |
 | FR-24c | Lots stay in the browser and in plan files I export | O5 | [#74](https://github.com/paruff/risk-parity-compass/issues/74) |
+| FR-25 | Every taxable lot at a loss is listed, largest loss first, with a total | O11 | [#75](https://github.com/paruff/risk-parity-compass/issues/75) |
+| FR-25a | A loss that a purchase in any account could disallow is marked, with how much is at risk and whether it would be postponed or gone | O7, O11 | [#75](https://github.com/paruff/risk-parity-compass/issues/75) |
+| FR-25b | The app never says a loss is safe: it names what it can't check | O7, O11 | [#75](https://github.com/paruff/risk-parity-compass/issues/75) |
+| FR-25c | With my two federal rates, each loss shows the tax it could save against long-term gains and against income | O7, O11 | [#75](https://github.com/paruff/risk-parity-compass/issues/75) |
 
 ## Planned
 
 | ID | Requirement | Outcome | Milestone | Issue |
 |---|---|---|---|---|
-| FR-25 | Loss-harvesting candidates, with wash-sale warnings across all accounts | O11 | [M10](https://github.com/paruff/risk-parity-compass/milestone/11) | [#75](https://github.com/paruff/risk-parity-compass/issues/75) |
 | FR-26 | Room for gains in the 0% long-term capital-gains bracket | O11 | [M10](https://github.com/paruff/risk-parity-compass/milestone/11) | [#76](https://github.com/paruff/risk-parity-compass/issues/76) |
 | FR-27 | A second price source when the first fails | O10 | [M11](https://github.com/paruff/risk-parity-compass/milestone/12) | [#77](https://github.com/paruff/risk-parity-compass/issues/77) |
 | FR-28 | Guyton-Klinger and VPW selectable | O1 | [M12](https://github.com/paruff/risk-parity-compass/milestone/13) | [#82](https://github.com/paruff/risk-parity-compass/issues/82) |

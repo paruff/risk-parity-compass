@@ -69,7 +69,7 @@ export default function PlanTools({ onExport, onImport, backupDue, prefs, setPre
         />
       </div>
       <div style={{ fontSize: 13, color: C.onSurfaceMuted, marginTop: 6 }}>
-        Includes your value history and purchase lots.
+        Includes your value history, purchase lots and tax rates.
       </div>
       <div role="status" style={{ fontSize: 13, color: C.onSurfaceMuted, marginTop: 6 }}>
         {msg}

@@ -94,6 +94,17 @@ describe('export / import', () => {
 
   const SPY = [{ bought: '2019-03-15', shares: 40, cost: 11_200 }];
 
+  it('round-trips tax rates, and leaves them out when none is set or can be read', () => {
+    const taxRates = { income: 0.22, longTerm: 0, separately: true };
+    const state = { tickers: ['SPY'], taxRates };
+    expect(importPlan(exportPlan(state)).state.taxRates).toEqual(taxRates);
+    const unset = { income: null, longTerm: null, separately: false };
+    for (const raw of [unset, { income: 0.5 }, 'x', undefined]) {
+      const out = importPlan(exportPlan({ ...state, taxRates: raw })).state;
+      expect(out).toEqual({ schemaVersion: 2, tickers: ['SPY'] });
+    }
+  });
+
   it('round-trips purchase lots, and the order to sell them in', () => {
     const out = importPlan(exportPlan({ lots: { SPY }, sellFirst: 'highest', lotsToCheck: true }));
     expect(out).toMatchObject({ lots: { SPY }, lotsDropped: 0 });

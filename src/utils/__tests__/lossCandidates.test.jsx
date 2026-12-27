@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach, vi } from 'vitest';
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import TradesTab from '../../tabs/TradesTab';
@@ -23,6 +23,8 @@ const trade = (action, ticker, shares, account) => ({
   drift: 0.1,
 });
 const buy = (ticker, shares, account = 'Roth IRA') => trade('BUY', ticker, shares, account);
+const NO_RATES = { income: null, longTerm: null, separately: false };
+const RATES = { income: 0.22, longTerm: 0.15, separately: false };
 const SELL_SPY = trade('SELL', 'SPY', 50, 'Taxable');
 
 let root;
@@ -47,6 +49,8 @@ function show(props) {
           Object.entries(lots).map(([t, l]) => [t, l.reduce((n, x) => n + x.shares, 0)])
         )}
         soldAt={PRICES}
+        taxRates={NO_RATES}
+        onTaxRates={() => {}}
         today="2026-12-27"
         {...props}
       />
@@ -188,6 +192,77 @@ describe('losses on the Trades tab', () => {
     expect(show({ lots: {} }).card).toBeNull();
     act(() => root.unmount());
     expect(show({ analysisState: 'idle' }).card).toBeNull();
+  });
+});
+
+describe('the tax a loss could save', () => {
+  const headings = card => [...card.querySelectorAll('thead th')].map(h => h.textContent);
+  const amounts = rows => rows.map(r => r.slice(1, 5));
+
+  it('asks for rates first, and then shows a column for each', () => {
+    const bare = show({});
+    expect(headings(bare.card)).toEqual(['Lot', 'Loss', 'At risk']);
+    expect(bare.says).toContain('Choose your rates to see the tax a loss could save.');
+    act(() => root.unmount());
+    const one = show({ taxRates: { ...NO_RATES, longTerm: 0 } });
+    expect(headings(one.card).slice(3)).toEqual(['Saves against long-term gains']);
+    expect(amounts(one.rows)[0]).toEqual(['−$1,200', 'None found', '$0.00']);
+    expect(one.says).not.toMatch(/Choose your rates|alternatives/);
+  });
+
+  it('leaves out what is at risk (cases 1 to 4)', () => {
+    expect(amounts(show({ taxRates: RATES }).rows)).toEqual([
+      ['−$1,200', 'None found', '$180.00', '$264.00'],
+      ['−$1,200', 'None found', '$180.00', '$264.00'],
+    ]);
+    act(() => root.unmount());
+    const two = show({ taxRates: RATES, trades: [buy('SPY', 20)] });
+    expect(amounts(two.rows)[0]).toEqual(['−$1,200', '−$400.00', '$120.00', '$176.00']);
+    expect(two.says).toContain('The two savings are alternatives, not a sum.');
+    act(() => root.unmount());
+    const lots = { SPY: [OLD, AUGUST, DECEMBER] };
+    expect(amounts(show({ taxRates: RATES, lots, trades: [buy('SPY', 20)] }).rows)).toEqual([
+      ['−$1,200', '−$600.00', '$90.00', '$132.00'],
+      ['−$100.00', '−$100.00', '$0.00', '$0.00'],
+      ['−$1,300', '−$400.00', '$135.00', '$198.00'],
+    ]);
+  });
+
+  it('limits what counts against income (cases 6, 7 and 8)', () => {
+    const lots = { TLT: [TLT] };
+    const six = show({ lots, taxRates: RATES });
+    expect(amounts(six.rows)[0]).toEqual(['−$9,400', 'None found', '$1,410', '$660.00']);
+    expect(six.says).toContain('$6,400 more would carry over');
+    expect(six.says).toContain('up to $3,000 of other income a year');
+    act(() => root.unmount());
+    const seven = show({ lots, taxRates: { ...RATES, separately: true } });
+    expect(amounts(seven.rows)[0]).toEqual(['−$9,400', 'None found', '$1,410', '$330.00']);
+    expect(seven.says).toContain('$7,900 more would carry over');
+    expect(seven.says).toContain('up to $1,500 of other income a year');
+    expect(seven.says).not.toContain('$3,000');
+    act(() => root.unmount());
+    const eight = show({ lots: { SPY: [OLD, AUGUST], TLT: [TLT] }, taxRates: RATES });
+    expect(amounts(eight.rows).at(-1)).toEqual(['−$10,600', 'None found', '$1,590', '$660.00']);
+    expect(eight.says).toContain('$7,600 more would carry over');
+  });
+
+  it('passes on each choice, and can go back to not set', () => {
+    const onTaxRates = vi.fn();
+    const { card } = show({ onTaxRates, taxRates: RATES });
+    const [income, longTerm] = card.querySelectorAll('select');
+    const choose = (select, value) =>
+      act(() => {
+        select.value = value;
+        select.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+    choose(income, '0.24');
+    expect(onTaxRates).toHaveBeenLastCalledWith({ ...RATES, income: 0.24 });
+    choose(longTerm, '0');
+    expect(onTaxRates).toHaveBeenLastCalledWith({ ...RATES, longTerm: 0 });
+    choose(longTerm, '');
+    expect(onTaxRates).toHaveBeenLastCalledWith({ ...RATES, longTerm: null });
+    act(() => card.querySelector('input[type="checkbox"]').click());
+    expect(onTaxRates).toHaveBeenLastCalledWith({ ...RATES, separately: true });
   });
 });
 

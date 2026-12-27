@@ -17,9 +17,11 @@ export default function TradesTab({
   lots,
   lotsToCheck,
   onSellFirst,
+  onTaxRates,
   sellFirst,
   soldAt,
   soldFrom,
+  taxRates,
   threshold,
   today,
   trades,
@@ -34,6 +36,8 @@ export default function TradesTab({
       asking={lotsToCheck}
       candidates={lossCandidates({ ...context, held: soldFrom })}
       selling={sales.length > 0}
+      taxRates={taxRates}
+      onTaxRates={onTaxRates}
     />
   );
   return (
