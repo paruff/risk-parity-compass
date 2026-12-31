@@ -1,6 +1,6 @@
 # Spec: my target is the weights I chose
 
-**Status:** Draft
+**Status:** Accepted
 **Intent:** [intent.md](intent.md)
 
 ## Requirements
