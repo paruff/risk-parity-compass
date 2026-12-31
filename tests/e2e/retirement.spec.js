@@ -198,3 +198,32 @@ test('results are marked outdated when inputs change, and cleared by a new analy
   await page.getByRole('tab', { name: 'Retirement' }).click();
   await expect(page.getByTestId('metric-swr')).toHaveCount(0);
 });
+
+test('RMD table has no Roth IRA column and matches the IRS table', async ({ page }) => {
+  // Made-up balances. Worked by hand from the IRS Uniform Lifetime Table
+  // (26 CFR 1.401(a)(9)-9(c); Pub. 590-B, Table III):
+  //   age 73: 500,000 / 26.5 = 18,867.92
+  //   age 80: 500,000 / 20.2 = 24,752.48
+  //   age 90: 500,000 / 12.2 = 40,983.61
+  // A Roth IRA has no RMDs while its owner is alive, so it gets no column.
+  await page.fill('#acct-Taxable', '100000');
+  await page.locator('[id="acct-Traditional IRA / 401k"]').fill('500000');
+  await page.locator('[id="acct-Roth IRA"]').fill('200000');
+  await page.click('button:has-text("Run Analysis")');
+  await expect(page.getByText('Risk Parity Weights')).toBeVisible({ timeout: 60000 });
+  await page.click('button:has-text("Retirement")');
+  await page.fill('#ret-birth-year', '1953');
+  await clickRetirementCalculate(page);
+
+  const table = page
+    .locator('table')
+    .filter({ has: page.getByRole('columnheader', { name: 'Distribution Period' }) });
+  await expect(table.locator('thead th')).toHaveText(
+    ['Age', 'Distribution Period', 'Traditional IRA / 401k RMD'],
+    { timeout: 90000 }
+  );
+  const rows = table.locator('tbody tr');
+  await expect(rows.nth(0).locator('td')).toHaveText(['73', '26.5', '$18,868']);
+  await expect(rows.nth(7).locator('td')).toHaveText(['80', '20.2', '$24,752']);
+  await expect(rows.nth(17).locator('td')).toHaveText(['90', '12.2', '$40,984']);
+});
