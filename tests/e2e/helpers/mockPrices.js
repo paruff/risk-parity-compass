@@ -7,7 +7,8 @@ export const dailyDatesFor = (count, last = '2026-10-28') =>
 // real files in public/prices/. `closes` become the daily series; the monthly series reuses
 // them with `timestamps` (seconds) when given, else with one month per point ending now.
 // `perTicker` changes single tickers: { price, asOf } scales the closes so the last one is
-// `price`; null answers 404, as for a ticker with no price file.
+// `price`, and { closes } gives one ticker its own series; null answers 404, as for a ticker with
+// no price file.
 export async function mockPrices(page, closes, timestamps, perTicker = {}) {
   const stamps =
     timestamps ??
@@ -21,8 +22,9 @@ export async function mockPrices(page, closes, timestamps, perTicker = {}) {
     const ticker = route.request().url().split('/').pop().replace('.json', '');
     const own = perTicker[ticker];
     if (own === null) return route.fulfill({ status: 404 });
-    const scale = own?.price ? own.price / closes[closes.length - 1] : 1;
-    const scaled = closes.map(c => c * scale);
+    const series = own?.closes ?? closes;
+    const scale = own?.price ? own.price / series[series.length - 1] : 1;
+    const scaled = series.map(c => c * scale);
     if (own?.price) scaled[scaled.length - 1] = own.price; // exact, free of rounding error
     return route.fulfill({
       json: {
