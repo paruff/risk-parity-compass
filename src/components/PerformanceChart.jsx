@@ -2,8 +2,41 @@ import Tooltip from './Tooltip';
 import { fmt } from '../utils/finance';
 import { C } from '../tokens';
 
+// Told apart by width and dashes, not only by colour.
+const LINE = {
+  rebalanced: { stroke: C.primary, strokeWidth: 4, vectorEffect: 'non-scaling-stroke' },
+  buyAndHold: {
+    stroke: 'currentColor',
+    strokeWidth: 2,
+    strokeDasharray: '6 4',
+    vectorEffect: 'non-scaling-stroke',
+  },
+};
+
+// A div, so that the print styles turn the dashed swatch black along with its line.
+function Swatch({ name, line }) {
+  return (
+    <div
+      style={{
+        display: 'inline-block',
+        marginRight: 6,
+        verticalAlign: 'middle',
+        color: C.onSurfaceStrong,
+      }}
+    >
+      <svg width="24" height="8" aria-hidden="true" style={{ display: 'block' }}>
+        <line data-line={name} x1="0" y1="4" x2="24" y2="4" {...line} />
+      </svg>
+    </div>
+  );
+}
+
 export default function PerformanceChart({ S, perfData }) {
   if (perfData.dates.length <= 10) return null;
+  const all = [...perfData.buyAndHold, ...perfData.rebalanced];
+  const low = Math.min(...all);
+  const span = Math.max(...all) - low || 1;
+  const points = series => series.map((v, i) => `${i},${1 - (v - low) / span}`).join(' ');
   return (
     <div style={S.card}>
       <div style={S.cardTitle}>
@@ -12,7 +45,7 @@ export default function PerformanceChart({ S, perfData }) {
         </Tooltip>
       </div>
       <div style={{ fontSize: 13, color: C.onSurfaceMuted, marginBottom: 12 }}>
-        Rebalanced (blue) vs buy-and-hold (gray) over {perfData.dates.length} trading days.
+        Rebalanced (solid) vs buy-and-hold (dashed) over {perfData.dates.length} trading days.
       </div>
       <div
         data-testid="performance-plot"
@@ -22,12 +55,13 @@ export default function PerformanceChart({ S, perfData }) {
           background: C.background,
           borderRadius: 6,
           padding: '12px 8px 24px 52px',
+          color: C.onSurfaceStrong,
         }}
       >
         <svg
           viewBox={`0 0 ${Math.max(perfData.dates.length - 1, 1)} 1`}
           preserveAspectRatio="none"
-          style={{ width: '100%', height: '100%' }}
+          style={{ width: '100%', height: '100%', overflow: 'visible' }}
         >
           {[0, 0.25, 0.5, 0.75, 1].map(y => (
             <line
@@ -40,31 +74,18 @@ export default function PerformanceChart({ S, perfData }) {
               strokeWidth={0.005}
             />
           ))}
-          <polyline
-            data-line="buy-and-hold"
-            points={perfData.buyAndHold
-              .map(
-                (v, i) =>
-                  `${i},${1 - (v - Math.min(...perfData.buyAndHold, ...perfData.rebalanced)) / (Math.max(...perfData.buyAndHold, ...perfData.rebalanced) - Math.min(...perfData.buyAndHold, ...perfData.rebalanced) || 1)}`
-              )
-              .join(' ')}
-            fill="none"
-            stroke="#64748b"
-            strokeWidth={0.008}
-            vectorEffect="non-scaling-stroke"
-          />
+          {/* The dashed line is drawn last and thinner, so the solid one shows around it. */}
           <polyline
             data-line="rebalanced"
-            points={perfData.rebalanced
-              .map(
-                (v, i) =>
-                  `${i},${1 - (v - Math.min(...perfData.buyAndHold, ...perfData.rebalanced)) / (Math.max(...perfData.buyAndHold, ...perfData.rebalanced) - Math.min(...perfData.buyAndHold, ...perfData.rebalanced) || 1)}`
-              )
-              .join(' ')}
+            points={points(perfData.rebalanced)}
             fill="none"
-            stroke="#3b82f6"
-            strokeWidth={0.008}
-            vectorEffect="non-scaling-stroke"
+            {...LINE.rebalanced}
+          />
+          <polyline
+            data-line="buy-and-hold"
+            points={points(perfData.buyAndHold)}
+            fill="none"
+            {...LINE.buyAndHold}
           />
         </svg>
         <div
@@ -86,6 +107,7 @@ export default function PerformanceChart({ S, perfData }) {
         </div>
       </div>
       <div
+        data-testid="performance-legend"
         style={{
           display: 'flex',
           gap: 16,
@@ -96,29 +118,11 @@ export default function PerformanceChart({ S, perfData }) {
         }}
       >
         <span>
-          <span
-            style={{
-              display: 'inline-block',
-              width: 12,
-              height: 2,
-              background: C.primary,
-              marginRight: 4,
-              verticalAlign: 'middle',
-            }}
-          />
+          <Swatch name="rebalanced" line={LINE.rebalanced} />
           Rebalanced
         </span>
         <span>
-          <span
-            style={{
-              display: 'inline-block',
-              width: 12,
-              height: 2,
-              background: C.onSurfaceMuted,
-              marginRight: 4,
-              verticalAlign: 'middle',
-            }}
-          />
+          <Swatch name="buy-and-hold" line={LINE.buyAndHold} />
           Buy &amp; hold
         </span>
         <span style={{ marginLeft: 'auto' }}>
