@@ -1,6 +1,6 @@
 # Plan: my target is the weights I chose
 
-**Status:** Draft
+**Status:** Accepted
 **Spec:** [spec.md](spec.md)
 
 Eleven pull requests, merged in order, each under 400 changed lines and each leaving the app working. The last finishes #147. Serves O4 and O9.
