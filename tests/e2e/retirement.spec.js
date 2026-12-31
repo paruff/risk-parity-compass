@@ -227,31 +227,3 @@ test('RMD table has no Roth IRA column and matches the IRS table', async ({ page
   await expect(rows.nth(7).locator('td')).toHaveText(['80', '20.2', '$24,752']);
   await expect(rows.nth(17).locator('td')).toHaveText(['90', '12.2', '$40,984']);
 });
-
-// TEMPORARY, reverted in the next commit: prints screenshots of the RMD card to the CI log.
-test('screenshots of the RMD card (temporary)', async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 900 });
-  await page.fill('#acct-Taxable', '100000');
-  await page.locator('[id="acct-Traditional IRA / 401k"]').fill('500000');
-  await page.locator('[id="acct-Roth IRA"]').fill('200000');
-  await page.click('button:has-text("Run Analysis")');
-  await expect(page.getByText('Risk Parity Weights')).toBeVisible({ timeout: 60000 });
-  await page.click('button:has-text("Retirement")');
-  await page.fill('#ret-birth-year', '1953');
-  await clickRetirementCalculate(page);
-  const table = page
-    .locator('table')
-    .filter({ has: page.getByRole('columnheader', { name: 'Distribution Period' }) });
-  await expect(table).toBeVisible({ timeout: 90000 });
-  const card = table.locator('xpath=../..');
-  for (const [name, size] of [
-    ['desktop', { width: 1280, height: 900 }],
-    ['phone', { width: 390, height: 844 }],
-  ]) {
-    await page.setViewportSize(size);
-    const data = (await card.screenshot()).toString('base64');
-    for (let i = 0; i * 4000 < data.length; i++) {
-      console.log(`SHOT ${name} ${data.slice(i * 4000, (i + 1) * 4000)}`);
-    }
-  }
-});
