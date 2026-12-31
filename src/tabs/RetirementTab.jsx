@@ -10,6 +10,9 @@ import {
   yearlyWithdrawals,
 } from '../utils/withdrawal';
 
+// Accounts with required minimum distributions. A Roth IRA has none while its owner is alive (IRS).
+const RMD_ACCOUNT_TYPES = ['Traditional IRA / 401k'];
+
 export default function RetirementTab({
   S,
   accounts,
@@ -532,13 +535,11 @@ export default function RetirementTab({
                         <tr>
                           <th style={S.th}>Age</th>
                           <th style={S.th}>Distribution Period</th>
-                          {ACCOUNT_TYPES.filter(a => a.includes('IRA') || a.includes('401k')).map(
-                            a => (
-                              <th key={a} style={S.th}>
-                                {a} RMD
-                              </th>
-                            )
-                          )}
+                          {RMD_ACCOUNT_TYPES.map(a => (
+                            <th key={a} style={S.th}>
+                              {a} RMD
+                            </th>
+                          ))}
                         </tr>
                       </thead>
                       <tbody>
@@ -552,19 +553,17 @@ export default function RetirementTab({
                                 birthYear: retirement.birthYear,
                               }).distributionPeriod ?? '—'}
                             </td>
-                            {ACCOUNT_TYPES.filter(a => a.includes('IRA') || a.includes('401k')).map(
-                              a => (
-                                <td key={a} style={S.td}>
-                                  {accounts[a]
-                                    ? fmt.usd(
-                                        requiredMinimumDistribution(age, accounts[a], {
-                                          birthYear: retirement.birthYear,
-                                        }).rmd
-                                      )
-                                    : '—'}
-                                </td>
-                              )
-                            )}
+                            {RMD_ACCOUNT_TYPES.map(a => (
+                              <td key={a} style={S.td}>
+                                {accounts[a]
+                                  ? fmt.usd(
+                                      requiredMinimumDistribution(age, accounts[a], {
+                                        birthYear: retirement.birthYear,
+                                      }).rmd
+                                    )
+                                  : '—'}
+                              </td>
+                            ))}
                           </tr>
                         ))}
                       </tbody>
