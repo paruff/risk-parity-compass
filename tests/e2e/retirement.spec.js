@@ -227,31 +227,3 @@ test('RMD table has no Roth IRA column and matches the IRS table', async ({ page
   await expect(rows.nth(7).locator('td')).toHaveText(['80', '20.2', '$24,752']);
   await expect(rows.nth(17).locator('td')).toHaveText(['90', '12.2', '$40,984']);
 });
-
-// TEMPORARY, reverted in the next commit: prints a phone screenshot of the RMD card to the CI log.
-test.describe('temporary phone screenshot', () => {
-  test.use({ deviceScaleFactor: 2 });
-  test('RMD card on a phone', async ({ page }) => {
-    await page.fill('#acct-Taxable', '100000');
-    await page.locator('[id="acct-Traditional IRA / 401k"]').fill('500000');
-    await page.locator('[id="acct-Roth IRA"]').fill('200000');
-    await page.click('button:has-text("Run Analysis")');
-    await expect(page.getByText('Risk Parity Weights')).toBeVisible({ timeout: 60000 });
-    await page.click('button:has-text("Retirement")');
-    await page.fill('#ret-birth-year', '1953');
-    await clickRetirementCalculate(page);
-    const table = page
-      .locator('table')
-      .filter({ has: page.getByRole('columnheader', { name: 'Distribution Period' }) });
-    await expect(table).toBeVisible({ timeout: 90000 });
-    // Tall enough to hold the whole card; the wait lets the side panel finish sliding away.
-    await page.setViewportSize({ width: 390, height: 1500 });
-    await page.waitForTimeout(1500);
-    const wrap = await table.locator('xpath=..').evaluate(el => [el.scrollWidth, el.clientWidth]);
-    console.log(`WIDTHS ${wrap.join(' ')}`);
-    const data = (await table.locator('xpath=../..').screenshot()).toString('base64');
-    for (let i = 0; i * 4000 < data.length; i++) {
-      console.log(`SHOT phone ${data.slice(i * 4000, (i + 1) * 4000)}`);
-    }
-  });
-});
