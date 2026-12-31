@@ -15,6 +15,7 @@ export default function PerformanceChart({ S, perfData }) {
         Rebalanced (blue) vs buy-and-hold (gray) over {perfData.dates.length} trading days.
       </div>
       <div
+        data-testid="performance-plot"
         style={{
           position: 'relative',
           height: 200,
@@ -40,6 +41,7 @@ export default function PerformanceChart({ S, perfData }) {
             />
           ))}
           <polyline
+            data-line="buy-and-hold"
             points={perfData.buyAndHold
               .map(
                 (v, i) =>
@@ -52,6 +54,7 @@ export default function PerformanceChart({ S, perfData }) {
             vectorEffect="non-scaling-stroke"
           />
           <polyline
+            data-line="rebalanced"
             points={perfData.rebalanced
               .map(
                 (v, i) =>
