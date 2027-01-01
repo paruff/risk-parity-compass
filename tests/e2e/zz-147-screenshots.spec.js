@@ -33,6 +33,7 @@ for (const [name, width, height, last] of [
     for (const ticker of plan.tickers)
       await page.getByLabel(`${ticker} target, percent`).fill(ticker === 'GLDM' ? last : '20');
     await expect(page.getByTestId('target-total')).toBeVisible();
+    await expect(page.getByText('Loading prices…')).toHaveCount(0);
     await page.getByTestId('my-target').evaluate(el => el.scrollIntoView({ block: 'start' }));
     const png = await page.screenshot({ scale: 'css' });
     const text = png.toString('base64');
