@@ -361,3 +361,69 @@ test.describe('A saved cash target', () => {
     });
   });
 });
+
+test.describe('The cash box', () => {
+  const row = (page, table, ticker) =>
+    page
+      .locator('#panel-analysis table')
+      .nth(table)
+      .locator('tbody tr', { has: page.locator(`td:text-is("${ticker}")`) });
+
+  test('case 5: leaves $60,000 in cash, shown before and after', async ({ page }) => {
+    const funds = ['VUG', 'VIOV', 'VGLT', 'GLDM', 'DBMF'];
+    await open(page, planWith({ CASH: 1000000 }, { tickers: funds }));
+    await type(page, { VUG: '21', VIOV: '21', VGLT: '26', GLDM: '16', DBMF: '10', Cash: '6' });
+    await expect(total(page)).toHaveText('Total 100.00% ✓');
+    await analyse(page);
+    await expect(page.getByTestId('target-chart')).toContainText(/CASH.*target 6\.0%/);
+    expect(await trades(page)).toEqual([
+      'BUY DBMF 4000.00',
+      'BUY GLDM 2000.00',
+      'BUY VGLT 5200.00',
+      'BUY VIOV 2100.00',
+      'BUY VUG 420.00',
+    ]);
+    await expect(page.locator('#panel-trades tr', { hasText: 'Cash' })).toHaveText(
+      /^Cash\s*\$1,000,000 · 100\.0%\s*\$60,000 · 6\.0%$/
+    );
+  });
+
+  test('gives cash a row with none held, and keeps it after a reload', async ({ page }) => {
+    await open(page, planWith({ VTI: 250 }, { tickers: ['VTI'] }));
+    await type(page, { VTI: '90', Cash: '10' });
+    await page.reload();
+    await openTargets(page);
+    await expect(box(page, 'Cash')).toHaveValue('10');
+    await analyse(page);
+    await expect(row(page, 0, 'CASH')).toContainText('10.0%');
+    await expect(row(page, 0, 'CASH')).toContainText('$10,000');
+    // The second table places it: $10,000 in the account that holds the money.
+    await expect(row(page, 1, 'CASH')).toContainText('$10,000');
+    const { violations } = await new AxeBuilder({ page }).include('#panel-analysis').analyze();
+    expect(violations).toEqual([]);
+  });
+
+  test('all cash shows no NaN, and no risk contribution', async ({ page }) => {
+    await open(page, planWith({ VTI: 250 }, { tickers: ['VTI'] }));
+    await type(page, { VTI: '0', Cash: '100' });
+    await analyse(page);
+    await expect(row(page, 0, 'CASH')).toContainText('100.0%');
+    await expect(page.locator('#panel-analysis')).not.toContainText('NaN');
+    await expect(page.getByText('Risk Contribution', { exact: true })).toHaveCount(0);
+  });
+
+  for (const [fund, notes] of [
+    ['VTI', 0], // every holding has a 1928-2025 series, so cash earns the T-bill rate
+    ['KBWP', 1],
+  ]) {
+    test(`retirement with cash beside ${fund} says when cash earns nothing`, async ({ page }) => {
+      await open(page, planWith({ [fund]: 250 }, { tickers: [fund] }));
+      await type(page, { [fund]: '50', Cash: '50' });
+      await analyse(page);
+      await page.getByRole('tab', { name: 'Retirement' }).click();
+      await page.getByRole('button', { name: '▶ Calculate' }).click();
+      await expect(page.getByTestId('metric-success')).toBeVisible({ timeout: 30000 });
+      await expect(page.getByTestId('cash-no-return')).toHaveCount(notes);
+    });
+  }
+});
