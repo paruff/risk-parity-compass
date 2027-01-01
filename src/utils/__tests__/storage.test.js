@@ -1,4 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { act, createElement } from 'react';
+import { createRoot } from 'react-dom/client';
+import App from '../../App';
 import {
   STORAGE_KEY,
   loadState,
@@ -7,6 +10,7 @@ import {
   saveScenarios,
   exportPlan,
   importPlan,
+  loadSaved,
   storageBytes,
   backupDue,
   getCachedQuote,
@@ -89,6 +93,7 @@ describe('export / import', () => {
       history: null,
       lots: null,
       lotsDropped: 0,
+      targetDropped: false,
     });
   });
 
@@ -279,5 +284,116 @@ describe('damaged plan files', () => {
     [[{ tickers: ['SPY'], currentHoldings: { Taxable: null } }]],
   ])('rejects scenarios %j', scenarios => {
     expect(() => importPlan(plan(good, scenarios))).toThrow('Plan scenarios');
+  });
+});
+
+describe('the chosen target', () => {
+  const TARGET = {
+    weights: { VTI: 0.6, CASH: 0.4, SHY: null },
+    source: 'template',
+    templateId: 'golden-butterfly',
+    setOn: '2026-12-31',
+    lookback: '1y',
+    asked: true,
+  };
+  const file = (state, scenarios = '[]') =>
+    `{"app":"risk-parity-compass","schemaVersion":2,"state":${state},"scenarios":${scenarios}}`;
+  // Each as text, so that "__proto__" is a real key, as it is in a file.
+  const DAMAGED = [
+    ['a weight over 1', '{"weights":{"VTI":1.5},"source":"own"}'],
+    ['a text weight', '{"weights":{"VTI":"0.5"},"source":"own"}'],
+    ['a negative weight', '{"weights":{"VTI":-0.1},"source":"own"}'],
+    ['a __proto__ key', '{"weights":{"__proto__":0.5},"source":"own"}'],
+    ['a key that is no ticker', '{"weights":{"vti":0.5},"source":"own"}'],
+    ['a list of weights', '{"weights":[0.5],"source":"own"}'],
+    ['an unknown source', '{"weights":{"VTI":0.5},"source":"guess"}'],
+    ['a text target', '"VTI"'],
+  ];
+
+  it('is absent from an older plan, which is no damage', () => {
+    saveState({ tickers: ['SPY'] });
+    const saved = loadSaved();
+    expect(saved.state).not.toHaveProperty('target');
+    expect(saved.damage).toBeNull();
+    const imported = importPlan(exportPlan({ tickers: ['SPY'] }));
+    expect(imported.state).not.toHaveProperty('target');
+    expect(imported.targetDropped).toBe(false);
+  });
+
+  it('comes back from the browser and from a file, in the plan and in a scenario', () => {
+    const scenario = { name: 'a', tickers: ['VTI'], target: TARGET };
+    saveState({ tickers: ['VTI'], target: TARGET });
+    saveScenarios([scenario]);
+    const saved = loadSaved();
+    expect(saved.state.target).toEqual(TARGET);
+    expect(saved.scenarios).toEqual([scenario]);
+    expect(saved.damage).toBeNull();
+    const imported = importPlan(exportPlan(saved.state, saved.scenarios));
+    expect(imported.state.target).toEqual(TARGET);
+    expect(imported.scenarios).toEqual([scenario]);
+    expect(imported.targetDropped).toBe(false);
+  });
+
+  it('fills in what is missing beside the weights and their source', () => {
+    saveState({ target: { weights: { VTI: 1 }, source: 'own', setOn: 'soon', lookback: '9y' } });
+    expect(loadSaved().state.target).toEqual({
+      weights: { VTI: 1 },
+      source: 'own',
+      templateId: null,
+      setOn: null,
+      lookback: null,
+      asked: false,
+    });
+  });
+
+  it.each(DAMAGED)('with %s is left out of the saved plan and named', (_, target) => {
+    localStorage.setItem(STORAGE_KEY, `{"tickers":["VTI"],"target":${target}}`);
+    const saved = loadSaved();
+    expect(saved.state).toEqual({ tickers: ['VTI'] });
+    expect(saved.damage.parts).toEqual(['target weights']);
+  });
+
+  it.each(DAMAGED)('with %s is left out of a scenario, which stays', (_, target) => {
+    localStorage.setItem(
+      'rpcompass_scenarios',
+      `[{"name":"a","tickers":["VTI"],"target":${target}}]`
+    );
+    const saved = loadSaved();
+    expect(saved.scenarios).toEqual([{ name: 'a', tickers: ['VTI'] }]);
+    expect(saved.damage.parts).toEqual(['target weights']);
+  });
+
+  it.each(DAMAGED)('with %s never blocks an import', (_, target) => {
+    const plan = importPlan(file(`{"tickers":["VTI"],"target":${target}}`));
+    expect(plan.state).toEqual({ schemaVersion: 2, tickers: ['VTI'] });
+    expect(plan.targetDropped).toBe(true);
+    const other = importPlan(file('{}', `[{"tickers":["VTI"],"target":${target}}]`));
+    expect(other.scenarios).toEqual([{ tickers: ['VTI'] }]);
+    expect(other.targetDropped).toBe(true);
+  });
+});
+
+describe('the chosen target in the open app', () => {
+  it('is still saved after the app has saved its own state', async () => {
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+    vi.stubGlobal('fetch', () => Promise.reject(new Error('offline')));
+    for (const k of ['__VERSION__', '__COMMIT__', '__COMMIT_SHORT__']) vi.stubGlobal(k, 'test');
+    window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+    const target = {
+      weights: { SPY: 0.5, TLT: 0.5 },
+      source: 'own',
+      templateId: null,
+      setOn: null,
+      lookback: null,
+      asked: false,
+    };
+    // The app adds its retirement inputs, which shows that the state read back is its own save.
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ tickers: ['SPY', 'TLT'], target }));
+    const root = createRoot(document.createElement('div'));
+    await act(async () => root.render(createElement(App)));
+    const saved = loadState();
+    expect(saved).toHaveProperty('retirement');
+    expect(saved.target).toEqual(target);
+    await act(async () => root.unmount());
   });
 });
