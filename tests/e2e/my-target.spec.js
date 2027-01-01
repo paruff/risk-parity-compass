@@ -23,6 +23,28 @@ const MORE_PRICES = {
   BIL: { price: 100 },
   VGSH: { price: 50 },
 };
+// Each fund swings by a different amount, so that equal risk would not give these weights and a
+// run that ignored them would trade. VTI and VIOV swing alike, so equal risk splits those in half.
+const SWING = {
+  VTI: 10,
+  VIOV: 10,
+  VGLT: 6,
+  SHY: 1,
+  GLDM: 4,
+  VUG: 9,
+  DBMF: 3,
+  KBWP: 7,
+  VGIT: 2,
+  PDBC: 5,
+  BIL: 0.5,
+  VGSH: 1.5,
+};
+const HISTORIES = Object.fromEntries(
+  Object.entries({ ...PRICES, ...MORE_PRICES }).map(([ticker, own]) => [
+    ticker,
+    { ...own, closes: CLOSES.map((_, i) => 100 + Math.sin(i * 0.1) * SWING[ticker]) },
+  ])
+);
 const TRAD = 'Traditional IRA / 401k';
 const FUNDS = Object.keys(PRICES);
 const EQUAL_RISK = 'Equal risk, worked out each time you run the analysis';
@@ -47,7 +69,7 @@ const openTargets = page => page.getByRole('tab', { name: 'Risk Parity Targets' 
 
 // Saved once, not on every load, so that a reload shows what the app saved.
 async function open(page, plan) {
-  await mockPrices(page, CLOSES, undefined, { ...PRICES, ...MORE_PRICES });
+  await mockPrices(page, CLOSES, undefined, HISTORIES);
   await page.goto('/risk-parity-compass/');
   await page.evaluate(s => localStorage.setItem('rpcompass_state', JSON.stringify(s)), plan);
   await page.reload();
@@ -302,6 +324,8 @@ test.describe('Loading a template', () => {
     await open(page, planWith(AT_TARGET));
     await load(page, GB);
     await openTargets(page);
+    await expect(source(page)).toHaveText('Golden Butterfly, as published by the template');
+    await expect(applied(page)).toBeVisible();
     await type(page, { VTI: '19' });
     await expect(source(page)).toHaveText('Your own weights');
     await expect(applied(page)).toHaveCount(0);
