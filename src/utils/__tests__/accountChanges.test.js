@@ -219,3 +219,21 @@ describe('accountChanges', () => {
     expect(traded).toBeGreaterThan(100);
   });
 });
+
+describe('accountChanges with a cash target', () => {
+  it('shows the cash an account ends with, so it is worth the same before and after', () => {
+    const { list } = changes(
+      { Taxable: { SPY: 100 } },
+      { weights: { SPY: 0.9, CASH: 0.1 }, prices: { SPY: 600 } }
+    );
+    // All $60,000 is in SPY: 100 shares become 90, and $6,000 is left in cash.
+    expect(side(named(list, 'Taxable'), 'after')).toEqual([
+      ['SPY', 90, 54000, 90],
+      ['Cash', null, 6000, 10],
+    ]);
+    expect(side(named(list, 'Taxable'), 'before')).toEqual([
+      ['SPY', 100, 60000, 100],
+      ['Cash', null, 0, 0],
+    ]);
+  });
+});

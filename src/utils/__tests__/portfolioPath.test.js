@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { buildPortfolioPath } from '../portfolioPath';
+import { buildPortfolioPath, flatCash } from '../portfolioPath';
 
 describe('buildPortfolioPath', () => {
   it('weights by target weight, not by share price', () => {
@@ -32,5 +32,22 @@ describe('buildPortfolioPath', () => {
     expect(path[0]).toBe(10000);
     expect(path[1]).toBe(11000);
     expect(path[2]).toBe(12100);
+  });
+});
+
+describe('buildPortfolioPath with cash', () => {
+  it('holds cash flat beside the funds', () => {
+    const path = buildPortfolioPath({ SPY: [100, 110] }, { SPY: 0.5, CASH: 0.5 }, 1000);
+    expect(path[1]).toBeCloseTo(1050, 8);
+  });
+
+  it('is a flat line for a target of only cash', () => {
+    const { aligned } = flatCash(3);
+    expect(buildPortfolioPath(aligned, { CASH: 1 }, 1000)).toEqual([1000, 1000, 1000, 1000]);
+  });
+
+  it('is not shortened by a fund at 0%', () => {
+    const series = { SPY: [100, 110, 121], NEW: [50] };
+    expect(buildPortfolioPath(series, { SPY: 1, NEW: 0 }, 100)).toHaveLength(3);
   });
 });

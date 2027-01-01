@@ -57,3 +57,13 @@ describe('rolling metrics on long-run history', () => {
     expect(r.swr).toBeLessThan(0.07);
   });
 });
+
+describe('cash on the long-run series', () => {
+  it('case 16: earns the T-bill rate, $1,000,000 × 1.0308 × 1.0316 after 1929', () => {
+    expect(longRunPath({ CASH: 1 }, 1_000_000)[2]).toBeCloseTo(1_063_373.28, 2);
+  });
+
+  it('is not moved off the series by a fund at 0% that has none', () => {
+    expect(longRunPath({ SPY: 1, DBMF: 0 })).toEqual(longRunPath({ SPY: 1 }));
+  });
+});
