@@ -331,3 +331,33 @@ test.describe('Loading a template', () => {
     await expect(applied(page)).toHaveCount(0);
   });
 });
+
+// A cash target can't be typed until step 6, so these start from a saved plan.
+const savedTarget = weights => ({ weights, source: 'own', asked: false });
+
+test.describe('A saved cash target', () => {
+  const only = (weights, held) =>
+    planWith(held, { tickers: ['VTI'], target: savedTarget(weights) });
+
+  test('leaves the cash in the account, and shows it', async ({ page }) => {
+    await open(page, only({ VTI: 0.9, CASH: 0.1 }, { VTI: 250 }));
+    await analyse(page);
+    // 250 VTI at $400 is $100,000: 10% of it, $10,000, ends up in cash.
+    expect(await trades(page)).toEqual(['SELL VTI 25.00']);
+    await expect(page.locator('#panel-trades tr', { hasText: 'Cash' })).toContainText('$10,000');
+  });
+
+  test('of only cash still gives retirement figures and a comparison', async ({ page }) => {
+    await open(page, only({ VTI: 0, CASH: 1 }, { VTI: 2500 }));
+    await analyse(page);
+    await page.getByRole('tab', { name: 'Retirement' }).click();
+    await page.getByRole('button', { name: '▶ Calculate' }).click();
+    await expect(page.getByTestId('metric-success')).toHaveText(/^\d+\.\d%$/, { timeout: 30000 });
+    await expect(page.getByTestId('metric-horizon')).toHaveText('98.0 yr');
+    await page.getByRole('tab', { name: 'Portfolios' }).click();
+    await page.locator('#template-select').selectOption('golden-butterfly');
+    await expect(page.getByTestId('metric-swr-current')).toHaveText(/^\d+\.\d+%$/, {
+      timeout: 30000,
+    });
+  });
+});

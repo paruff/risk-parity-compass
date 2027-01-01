@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { computeOverlap, correlationMatrix, fetchMonthlyHistory } from './utils/finance';
-import { buildPortfolioPath } from './utils/portfolioPath';
+import { CASH, computeOverlap, correlationMatrix, fetchMonthlyHistory } from './utils/finance';
+import { buildPortfolioPath, flatCash } from './utils/portfolioPath';
+import { weighted } from './utils/target';
 import { spendPlan } from './utils/withdrawal';
 import { rollingForPlan } from './utils/longRun';
 import {
@@ -27,17 +28,23 @@ const METRICS = [
 
 // plan: { horizonYears, inflationRate, netMonthlySpend, laterIncome }, as the Retirement tab uses.
 async function portfolioMetrics(weights, histories, plan, totalValue) {
-  const tickers = Object.keys(weights);
+  const held = weighted(weights);
+  const funds = Object.keys(held).filter(t => t !== CASH);
   const picked = {};
-  for (const t of tickers) {
+  for (const t of funds) {
     if (!histories[t]) throw new Error(`No history for ${t}`);
     picked[t] = histories[t];
   }
-  const { aligned, effectiveYears } = computeOverlap(picked);
+  const { aligned, effectiveYears } =
+    funds.length > 0 ? computeOverlap(picked) : flatCash(plan.horizonYears * 12);
   if (Object.keys(aligned).length === 0) throw new Error('No overlapping price history');
-  const path = buildPortfolioPath(aligned, weights, totalValue);
-  const rolling = rollingForPlan(weights, path, totalValue, plan);
-  return { ...rolling, effectiveYears, corr: correlationMatrix(aligned) };
+  const path = buildPortfolioPath(aligned, held, totalValue);
+  const rolling = rollingForPlan(held, path, totalValue, plan);
+  return {
+    ...rolling,
+    effectiveYears: effectiveYears ?? rolling.effectiveYears,
+    corr: correlationMatrix(aligned),
+  };
 }
 
 export default function PortfoliosTab({
@@ -92,10 +99,10 @@ export default function PortfoliosTab({
     setResult({ status: 'loading' });
     const needed = [
       ...new Set([
-        ...Object.keys(targetWeights),
+        ...Object.keys(weighted(targetWeights)),
         ...compared.flatMap(t => Object.keys(t.allocations)),
       ]),
-    ];
+    ].filter(t => t !== CASH);
     for (const t of needed) {
       if (!historyCache.current.has(t)) historyCache.current.set(t, fetchMonthlyHistory(t));
     }

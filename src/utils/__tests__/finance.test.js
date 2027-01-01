@@ -17,6 +17,7 @@ import {
   mulberry32,
   normalSampler,
 } from '../finance';
+import { monteCarloWithWithdrawals } from '../withdrawal';
 
 describe('annualizedVol', () => {
   it('returns ~0.16 for 1% daily alternating returns', () => {
@@ -357,5 +358,58 @@ describe('ercWeights', () => {
     const w = ercWeights(vols, zero);
     const iv = inverseVolWeights(vols);
     for (const t of Object.keys(vols)) expect(w[t]).toBeCloseTo(iv[t], 6);
+  });
+});
+
+describe('a cash target', () => {
+  const TRAD = 'Traditional IRA / 401k';
+
+  it('case 5: Golden Ratio with its 6% in cash leaves $60,000 uninvested', () => {
+    const weights = { VUG: 0.21, VIOV: 0.21, VGLT: 0.26, GLDM: 0.16, DBMF: 0.1, CASH: 0.06 };
+    const prices = { VUG: 500, VIOV: 100, VGLT: 50, GLDM: 80, DBMF: 25 };
+    const target = taxLocationWaterfall(weights, prices, { [TRAD]: 1_000_000 }, 1_000_000);
+    const trades = generateTrades({ [TRAD]: { CASH: 1_000_000 } }, target, prices, 1_000_000, 0.05);
+    const bought = Object.fromEntries(trades.map(t => [`${t.action} ${t.ticker}`, t.shares]));
+    expect(bought).toEqual({
+      'BUY VUG': 420,
+      'BUY VIOV': 2100,
+      'BUY VGLT': 5200,
+      'BUY GLDM': 2000,
+      'BUY DBMF': 4000,
+    });
+    expect(target[TRAD].CASH).toBeCloseTo(60_000, 6);
+  });
+
+  it('is placed across accounts as BIL is', () => {
+    const accounts = { Taxable: 100, 'Roth IRA': 100 };
+    const target = taxLocationWaterfall({ GLDM: 0.5, CASH: 0.5 }, {}, accounts, 200);
+    expect(target['Roth IRA']).toEqual({ CASH: 100 });
+    expect(target.Taxable).toEqual({ GLDM: 100 });
+  });
+
+  const rising = Array.from({ length: 11 }, (_, i) => 100 + i); // +10% over ten days
+
+  it('earns nothing in the backtest', () => {
+    const half = simulatePerformance({ SPY: rising }, { SPY: 0.5, CASH: 0.5 }, 1);
+    expect(half.buyAndHold.at(-1)).toBeCloseTo(1.05, 10);
+    const all = simulatePerformance({ SPY: rising }, { SPY: 0, CASH: 1 }, 1);
+    expect(all.rebalanced).toEqual(Array(11).fill(1));
+    expect(all.buyAndHold).toEqual(Array(11).fill(1));
+  });
+
+  it('stays where it started in a projection with no spending', () => {
+    const r = monteCarloWithWithdrawals(
+      {},
+      { CASH: 1 },
+      {},
+      {},
+      {
+        simulations: 5,
+        steps: 24,
+        startingValue: 1000,
+      }
+    );
+    expect(r.stats.p10).toBeCloseTo(1000, 6);
+    expect(r.stats.median).toBeCloseTo(1000, 6);
   });
 });
