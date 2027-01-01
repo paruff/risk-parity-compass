@@ -15,7 +15,10 @@ async function calculate(page, tickers) {
     accounts: { Taxable: 200000, 'Traditional IRA / 401k': 500000, 'Roth IRA': 100000 },
     prefs: { sharesNoticeSeen: true },
   });
-  await page.getByRole('button', { name: /Run Analysis/ }).click();
+  await page
+    .getByRole('button', { name: /Run Analysis/ })
+    .first()
+    .click();
   await expect(page.getByText('Risk Parity Weights')).toBeVisible({ timeout: 60000 });
   await page.getByRole('tab', { name: /Retirement/ }).click();
   await page.fill('#ret-monthly-spend', '4000');
@@ -67,7 +70,7 @@ test('with proxy history, each figure says which portfolio and history it uses',
     'Uses today’s Traditional IRA / 401k balance at every age: no growth, no withdrawals, no price history.'
   );
   await expect(page.getByTestId('basis-sequencing')).toHaveText(
-    'This year only, from today’s account balances: spending after Social Security and pension, and any required minimum distribution. No price history.'
+    'This year only, from today’s account balances: spending after Social Security and pension, and any RMD. No price history.'
   );
 
   // The resampled method ignores the drift setting, and says so.
@@ -105,8 +108,8 @@ test('with no proxy for a fund, figures say they use the funds’ own history', 
 
 // TEMPORARY: prints screenshots to the CI log. Remove before merge.
 for (const [name, width, height] of [
-  ['desktop', 1280, 900],
-  ['phone', 390, 844],
+  ['desktop', 1280, 2800],
+  ['phone', 390, 5200],
 ]) {
   test(`screenshot ${name}`, async ({ page }) => {
     await page.setViewportSize({ width, height });

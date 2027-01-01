@@ -608,7 +608,7 @@ export default function RetirementTab({
                   <div style={S.cardTitle}>Withdrawal Sequencing</div>
                   <div style={BASIS} data-testid="basis-sequencing">
                     This year only, from today’s account balances: spending after Social Security
-                    and pension, and any required minimum distribution. No price history.
+                    and pension, and any RMD. No price history.
                   </div>
                   <div style={S.tableWrap}>
                     <table className="sd-table" style={S.table} aria-label="Yearly withdrawals">
