@@ -114,8 +114,9 @@ for (const [name, width, height] of [
   ['phone', 390, 6000],
 ]) {
   test(`screenshot ${name}`, async ({ page }) => {
-    await page.setViewportSize({ width, height });
+    // Calculate first: on a phone the Run Analysis button is in a drawer.
     await calculate(page, ['SPY', 'TLT', 'GLD']);
+    await page.setViewportSize({ width, height });
     const shot = await page.locator('#panel-retirement').screenshot({ type: 'jpeg', quality: 55 });
     const text = shot.toString('base64');
     for (let i = 0; i < text.length; i += 4000)
