@@ -228,7 +228,11 @@ test.describe('Account balances', () => {
     await expect(page.locator('#panel-retirement')).toContainText('Loading prices…');
     await expect(page.locator('#panel-retirement table')).toHaveCount(0);
     await page.getByRole('tab', { name: 'Risk Parity Targets' }).click();
-    await expect(page.locator('#panel-analysis')).toHaveText('Loading prices…');
+    // The "My target" card stays: it holds weights, and no total.
+    await expect(page.locator('#panel-analysis > :not([data-testid="my-target"])')).toHaveText(
+      'Loading prices…'
+    );
+    await expect(page.getByTestId('my-target')).not.toContainText('$');
     release();
     // 80,000 + 1,000 x 90 = 170,000, half of it in each ticker
     await expect(
