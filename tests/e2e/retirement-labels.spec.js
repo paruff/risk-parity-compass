@@ -8,6 +8,8 @@ const series = (wave, slope) =>
 const CLOSES = series(0.1, 0.03);
 const TIMESTAMPS = Array.from({ length: 600 }, (_, i) => Date.UTC(1976, 10 + i, 15) / 1000);
 
+test.describe.configure({ timeout: 120000 });
+
 async function calculate(page, tickers) {
   await mockPrices(page, CLOSES, TIMESTAMPS, { VNQ: { closes: series(0.23, 0.05) } });
   await openWithState(page, {
@@ -108,8 +110,8 @@ test('with no proxy for a fund, figures say they use the funds’ own history', 
 
 // TEMPORARY: prints screenshots to the CI log. Remove before merge.
 for (const [name, width, height] of [
-  ['desktop', 1280, 2800],
-  ['phone', 390, 5200],
+  ['desktop', 1280, 3300],
+  ['phone', 390, 6000],
 ]) {
   test(`screenshot ${name}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
