@@ -1,6 +1,7 @@
 // Long-run annual return history (1928+) and the proxy each template ETF
 // uses before its own inception. Static data, no runtime network.
 import data from './long-run-returns.json';
+import { weighted } from './target';
 import { rollingWithdrawalRates } from './withdrawal';
 
 export const LONG_RUN = data;
@@ -23,6 +24,7 @@ export const PROXY = {
   VGSH: { series: 'bills', note: '3-month T-bill rate' },
   SHY: { series: 'bills', note: '3-month T-bill rate' },
   BIL: { series: 'bills', note: '3-month T-bill rate' },
+  CASH: { series: 'bills', note: '3-month T-bill rate' },
   GLDM: { series: 'gold', note: 'gold price return; fixed price before 1971' },
 };
 
@@ -38,7 +40,7 @@ export function proxyReturns(ticker) {
  * year-end, starting at startValue), or null if any holding has no proxy.
  */
 export function longRunPath(weights, startValue = 1) {
-  const tickers = Object.keys(weights);
+  const tickers = Object.keys(weighted(weights));
   const rows = tickers.map(t => proxyReturns(t));
   if (tickers.length === 0 || rows.some(r => !r)) return null;
   const path = [startValue];

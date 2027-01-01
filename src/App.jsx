@@ -54,7 +54,7 @@ import {
   requiredMinimumDistribution,
   spendPlan,
 } from './utils/withdrawal';
-import { buildPortfolioPath } from './utils/portfolioPath';
+import { buildPortfolioPath, flatCash } from './utils/portfolioPath';
 import { parseHoldings } from './utils/pasteHoldings';
 import { getTemplate } from './utils/portfolios';
 import PortfoliosTab from './PortfoliosTab';
@@ -63,7 +63,7 @@ import { dueModules } from './utils/learning';
 import { NO_RATES } from './utils/harvest';
 import PlanTools from './components/PlanTools';
 import { whyIncomplete } from './components/TargetEditor';
-import { fromTemplate, isSet, setWeight, withFunds } from './utils/target';
+import { fromTemplate, isSet, setWeight, weighted, withFunds } from './utils/target';
 import RetirementTab from './tabs/RetirementTab';
 import TradesTab from './tabs/TradesTab';
 import AnalysisTab from './tabs/AnalysisTab';
@@ -108,7 +108,11 @@ const DEFAULT_RETIREMENT = {
 const orNone = target => (isSet(target) ? target : undefined);
 // The weights to use for `list`, or null when none is filled in.
 const chosenFor = (target, list) =>
-  isSet(target) ? Object.fromEntries(list.map(t => [t, target.weights[t] ?? 0])) : null;
+  isSet(target)
+    ? Object.fromEntries(
+        [...list, ...(target.weights[CASH] > 0 ? [CASH] : [])].map(t => [t, target.weights[t] ?? 0])
+      )
+    : null;
 
 const saveFile = (name, text) => {
   const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
@@ -619,24 +623,27 @@ export default function App() {
       if (!(totalValue > 0)) {
         throw new Error('Your accounts are worth $0, so there is nothing to project.');
       }
-      // Fetch monthly history for all tickers
-      const monthlyData = await Promise.allSettled(tickers.map(t => fetchMonthlyHistory(t)));
+      // Only what the target holds: a fund at 0% can't shorten the history, and cash has none.
+      const held = weighted(targetWeights);
+      const funds = Object.keys(held).filter(t => t !== CASH);
+      const monthlyData = await Promise.allSettled(funds.map(t => fetchMonthlyHistory(t)));
       const histories = {};
-      for (let i = 0; i < tickers.length; i++) {
+      for (let i = 0; i < funds.length; i++) {
         if (monthlyData[i].status === 'fulfilled') {
-          histories[tickers[i]] = monthlyData[i].value;
+          histories[funds[i]] = monthlyData[i].value;
         }
       }
 
       // Compute overlap
-      const { aligned, effectiveYears, limitedBy } = computeOverlap(histories);
+      const { aligned, effectiveYears, limitedBy } =
+        funds.length > 0 ? computeOverlap(histories) : flatCash(retirement.horizonYears * 12);
       if (Object.keys(aligned).length === 0) {
         throw new Error('No overlapping price history across tickers');
       }
 
       // Build monthly portfolio values using target weights and aligned prices
       const tickersWithData = Object.keys(aligned);
-      const portfolioValues = buildPortfolioPath(aligned, targetWeights, totalValue);
+      const portfolioValues = buildPortfolioPath(aligned, held, totalValue);
 
       // Apply income floor (SS/pension)
       const { netMonthlySpend, bridgeYears, laterIncome, currentAge } = spendPlan(
@@ -646,7 +653,7 @@ export default function App() {
 
       // Rolling SWR/PWR
       // Prefer the 1928-2025 index-proxy history when every holding has one.
-      const rolling = rollingForPlan(targetWeights, portfolioValues, totalValue, {
+      const rolling = rollingForPlan(held, portfolioValues, totalValue, {
         horizonYears: retirement.horizonYears,
         inflationRate: retirement.inflationRate,
         netMonthlySpend,
@@ -674,14 +681,14 @@ export default function App() {
       }
       // Resample whole historical years (1928+) when every holding has a proxy series;
       // otherwise fall back to Gaussian shocks.
-      const proxies = Object.fromEntries(Object.keys(targetWeights).map(t => [t, proxyReturns(t)]));
+      const proxies = Object.fromEntries(Object.keys(held).map(t => [t, proxyReturns(t)]));
       const useBootstrap = Object.values(proxies).every(Boolean);
       const bootstrap = useBootstrap
         ? Object.fromEntries(Object.entries(proxies).map(([t, rows]) => [t, rows.map(x => x.r)]))
         : null;
       // Same seed for every run, so static vs guardrail differ only by the spending rule.
       const runMc = guardrail =>
-        monteCarloWithWithdrawals(allCloses, targetWeights, vols, corrMatrix, {
+        monteCarloWithWithdrawals(allCloses, held, vols, corrMatrix, {
           simulations: 200,
           steps: retirement.horizonYears * 12,
           monthlySpend: netMonthlySpend,
@@ -722,7 +729,7 @@ export default function App() {
       setRetirementResults({
         ...rolling,
         inputs: retirementInputs,
-        effectiveYears,
+        effectiveYears: effectiveYears ?? rolling.effectiveYears,
         limitedBy,
         bridgeYears,
         netMonthlySpend,
@@ -747,7 +754,6 @@ export default function App() {
     }
   }, [
     analysisState,
-    tickers,
     targetWeights,
     vols,
     corrMatrix,

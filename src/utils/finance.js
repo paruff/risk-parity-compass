@@ -16,6 +16,7 @@ const TAX_INEFFICIENCY = {
   SHY: 10,
   SHV: 10,
   BIL: 10,
+  CASH: 10, // a cash target is placed as BIL is
   EDV: 10,
   GOVZ: 10,
   SCHR: 10,
@@ -465,13 +466,13 @@ function accountChanges(currentHoldings, balances, prices, trades) {
         cents(b.before.value) - cents(a.before.value)
     );
 
-    // Money the trades draw on: cash beside shares, or all of a typed or example balance.
+    // Money the trades draw on or leave: cash beside shares, or all of a typed or example balance.
     const money = source === 'shares' ? holdingsValue(held).cash : balance;
     const names = { shares: 'Cash', typed: 'Typed balance', example: 'Example balance' };
-    if (money > 0) {
-      const left = settle(
-        own.reduce((m, t) => m + (t.action === 'BUY' ? -t.dollarAmount : t.dollarAmount), money)
-      );
+    const left = settle(
+      own.reduce((m, t) => m + (t.action === 'BUY' ? -t.dollarAmount : t.dollarAmount), money)
+    );
+    if (money > 0 || left > 0) {
       const side = value => ({ value, weight: share(value) });
       rows.push({ name: names[source], trade: null, before: side(money), after: side(left) });
     }
@@ -610,12 +611,16 @@ function simulatePerformance(allCloses, weights, threshold = 0.05) {
   const tickers = Object.keys(weights);
   if (tickers.length === 0) return { dates: [], rebalanced: [], buyAndHold: [] };
 
-  const minLen = Math.min(...tickers.map(t => allCloses[t]?.length ?? 0));
+  // Cash is flat, and takes its length from the funds.
+  const lengths = tickers.filter(t => t !== CASH).map(t => allCloses[t]?.length ?? 0);
+  const minLen = lengths.length > 0 ? Math.min(...lengths) : 0;
   if (minLen < 10) return { dates: [], rebalanced: [], buyAndHold: [] };
 
   // Align on the most recent minLen closes (as correlationMatrix does), so a ticker
   // with a longer history is compared on the same dates as the shortest one.
-  const series = Object.fromEntries(tickers.map(t => [t, allCloses[t].slice(-minLen)]));
+  const series = Object.fromEntries(
+    tickers.map(t => [t, t === CASH ? Array(minLen).fill(1) : allCloses[t].slice(-minLen)])
+  );
 
   // Current weights (rebalanced), drift-tracked across the loop
   const currentWeights = { ...weights };
