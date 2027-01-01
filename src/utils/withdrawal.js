@@ -85,8 +85,9 @@ export function drawdownPath(portfolioValues, monthlySpend, options = {}) {
   let peak = -Infinity;
   let maxDrawdown = 0;
 
-  // Cash buffer: funded from portfolio at month 0, tracked as separate nominal balance
-  const bufferTarget = monthlySpend * (cashBufferMonths || 0);
+  // Cash buffer: funded from portfolio at month 0, tracked as separate nominal balance.
+  // It is moved out of the portfolio, so it can never hold more than the portfolio did.
+  const bufferTarget = Math.min(monthlySpend * (cashBufferMonths || 0), portfolioValues[0]);
   let bufferBalance = bufferTarget;
   let bufferRefills = 0;
   let portfolioPeak = 0;
@@ -600,9 +601,12 @@ export function monteCarloWithWithdrawals(allCloses, weights, vols, corrMatrix, 
   const stdDev = Math.sqrt(variance);
 
   const years = steps / 12;
-  const annualMeanReturn = years > 0 && mean > 0 ? Math.pow(mean, 1 / years) - 1 : 0;
-  const annualVol = years > 0 ? stdDev / Math.sqrt(years) : 0;
-  const sharpe = annualVol > 0 ? (annualMeanReturn - 0.02) / annualVol : 0; // 2% risk-free
+  // cagr and sharpe work on multiples of the starting value, not on dollars. After withdrawals
+  // this is the growth of the balance, not the return on the investments.
+  const annualMeanReturn = years > 0 ? (mean / startingValue) ** (1 / years) - 1 : 0;
+  const annualVol = years > 0 ? stdDev / startingValue / Math.sqrt(years) : 0;
+  // Identical paths can leave a rounding residue for a spread; it is not volatility.
+  const sharpe = annualVol > 1e-9 ? (annualMeanReturn - 0.02) / annualVol : 0; // 2% risk-free
 
   // Percentile bands per step
   const bands = { p10: [], p25: [], p50: [], p75: [], p90: [] };

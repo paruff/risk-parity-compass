@@ -125,6 +125,14 @@ describe('drawdownPath', () => {
     // Month 3: buffer exhausted, portfolio draws
     expect(r.balances[3]).toBe(84000);
   });
+
+  it('drawdownPath never puts more into the cash buffer than the portfolio holds', () => {
+    // Asked for 36 × 5,000 = 180,000 out of 150,000, so the buffer gets 150,000.
+    // Flat path: after 24 months of 5,000 it holds 150,000 − 120,000 = 30,000.
+    const r = drawdownPath(Array(24).fill(150000), 5000, { cashBufferMonths: 36 });
+    expect(r.bufferBalance).toBe(30000);
+    expect(r.terminalReal).toBe(0);
+  });
 });
 
 describe('rollingWithdrawalRates', () => {
@@ -283,6 +291,65 @@ describe('monteCarloWithWithdrawals', () => {
     expect(r.bands.p50.length).toBe(120);
     expect(r.bands.p90.length).toBe(120);
     expect(r.depletionYears.length).toBe(200);
+  });
+});
+
+describe('monteCarloWithWithdrawals cagr and sharpe', () => {
+  // One asset, no inflation, no volatility unless a test says otherwise. Expected values are
+  // worked from the formulas in the comments, not read back from stats.
+  const run = (startingValue, options) =>
+    monteCarloWithWithdrawals(
+      { A: [100] },
+      { A: 1 },
+      { A: 0 },
+      { A: { A: 1 } },
+      { startingValue, inflationRate: 0, driftMode: 'zero', simulations: 1, ...options }
+    );
+
+  it('cagr is the growth rate when the portfolio compounds with no spending', () => {
+    // 250,000 × 1.1² = 302,500, and (302,500 / 250,000)^(1/2) − 1 = 0.10
+    const r = run(250000, { steps: 24, driftMode: 'custom', expectedReturns: { A: 0.1 } });
+    expect(r.stats.mean).toBeCloseTo(302500, 4);
+    expect(r.stats.cagr).toBeCloseTo(0.1, 10);
+  });
+
+  it('cagr counts withdrawals against the starting value', () => {
+    // 600,000 − 120 × 2,000 = 360,000, and 0.6^(1/10) − 1 = −0.0497997835
+    const r = run(600000, { steps: 120, monthlySpend: 2000 });
+    expect(r.stats.cagr).toBeCloseTo(-0.0497997835, 9);
+  });
+
+  it('cagr is −100% when every path runs out of money', () => {
+    // 100,000 at 12,500 a month is gone after 8 months
+    const r = run(100000, { steps: 12, monthlySpend: 12500 });
+    expect(r.stats.cagr).toBe(-1);
+  });
+
+  it('sharpe is the excess growth over the spread of ending multiples, at any scale', () => {
+    // Each year is drawn as +0% or +21%, so two years end at 1, 1.21 or 1.4641 times the start.
+    // Count the paths at each, then: mean m = Σ share × multiple, cagr = √m − 1,
+    // vol = sd(multiple) / √2, sharpe = (cagr − 0.02) / vol.
+    const multiples = [1, 1.21, 1.4641];
+    for (const start of [100000, 500000]) {
+      const r = run(start, { steps: 24, simulations: 1000, bootstrap: { A: [0, 0.21] } });
+      const ends = Array.from(r.terminalValues, v => v / start);
+      const shares = multiples.map(
+        m => ends.filter(e => Math.abs(e - m) < 1e-9).length / ends.length
+      );
+      expect(shares.reduce((a, b) => a + b, 0)).toBeCloseTo(1, 12);
+      const m = shares.reduce((a, p, i) => a + p * multiples[i], 0);
+      const variance = shares.reduce((a, p, i) => a + p * (multiples[i] - m) ** 2, 0);
+      const cagr = Math.sqrt(m) - 1;
+      expect(r.stats.cagr).toBeCloseTo(cagr, 10);
+      expect(r.stats.sharpe).toBeCloseTo((cagr - 0.02) / Math.sqrt(variance / 2), 8);
+    }
+  });
+
+  it('sharpe is zero when identical paths differ only by rounding', () => {
+    for (let k = 0; k < 50; k++) {
+      const r = run(100000 + k * 1234.567891, { steps: 12, simulations: 7 });
+      expect(r.stats.sharpe).toBe(0);
+    }
   });
 });
 

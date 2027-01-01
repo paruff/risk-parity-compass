@@ -263,9 +263,9 @@ describe('properties: drawdown', () => {
     });
   });
 
-  // BUG 11: the cash buffer is funded with months × spend even when that exceeds the
-  // portfolio; the shortfall is clamped to zero, so the buffer holds money that never existed.
-  bug('BUG 11: portfolio plus cash buffer never exceeds the starting value on a flat path', () => {
+  // Regression, finding 11 (fixed): the cash buffer was funded with months × spend even when that
+  // exceeded the portfolio, so the buffer held money that never existed.
+  it('portfolio plus cash buffer never exceeds the starting value on a flat path', () => {
     check([num(1e5, 3e6), num(1000, 20000), fc.integer({ min: 0, max: 36 })], (V, s, months) => {
       const r = drawdownPath(Array(24).fill(V), s, { cashBufferMonths: months });
       expect(r.terminalReal + r.bufferBalance).toBeLessThanOrEqual(V + 1e-6);
@@ -412,8 +412,8 @@ describe('properties: Monte Carlo', () => {
     );
   });
 
-  // BUG 3: stats.cagr is mean^(1/years) − 1 on a dollar mean, not mean / startingValue.
-  bug('BUG 3: stats.cagr is zero when nothing grows, whatever the starting value', () => {
+  // Regression, finding 3 (fixed): stats.cagr was mean^(1/years) − 1 on a dollar mean, not mean / startingValue.
+  it('stats.cagr is zero when nothing grows, whatever the starting value', () => {
     check([num(1e5, 5e6), fc.integer({ min: 1, max: 40 })], (V, years) => {
       const r = monteCarloWithWithdrawals({ A: [100] }, { A: 1 }, { A: 0 }, one, {
         simulations: 5,
