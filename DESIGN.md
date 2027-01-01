@@ -285,7 +285,7 @@ Shape language is **engineered softness**:
 - `100px` — pills (buy / sell / neutral)
 - `8px` — the header mark, a rounded square carrying the ⚖ glyph
 
-The radius never exceeds 10px on a rectangle. Nothing is fully circular except pills. Consistent radii are what make an inline-styled single-file app read as a designed product rather than a form.
+The radius never exceeds 10px on a rectangle. Nothing is fully circular except pills. Consistent radii are what make an inline-styled app read as a designed product rather than a form.
 
 ## Components
 
@@ -310,7 +310,7 @@ The radius never exceeds 10px on a rectangle. Nothing is fully circular except p
 ## Do's and Don'ts
 
 - **Do** use inline styles. There is no stylesheet, no CSS framework, and no CSS-in-JS library — this is an architectural rule, not a preference.
-- **Do** keep `src/App.jsx` the single source of UI. Extract a component only when logic is reused (ErrorBoundary, Tooltip, RiskContribution, CorrelationMatrix, PerformanceChart).
+- **Do** keep shared state and layout in `src/App.jsx`, tab views in `src/tabs/` (the Portfolios and Learn tabs are `src/PortfoliosTab.jsx` and `src/LearnTab.jsx`), and other components in `src/components/`. Take colours from `src/tokens.js`, which mirrors `colors:` above.
 - **Do** preserve the 44px touch target on every control, including icon-only buttons.
 - **Do** label every input with a matching `htmlFor`/`id`, and give every chart a text alternative or a table fallback.
 - **Do** keep a visible focus ring (`2px #93c5fd`, offset 2px) on buttons, links, tabs, selects, textareas and tooltip triggers.
