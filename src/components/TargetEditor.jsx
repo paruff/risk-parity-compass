@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { CASH } from '../utils/finance';
+import { getTemplate } from '../utils/portfolios';
 import { isSet, setWeight, totalOf } from '../utils/target';
 import { C } from '../tokens';
 
@@ -14,7 +15,9 @@ export function whyIncomplete(target, tickers) {
 
 const line = target => {
   if (!isSet(target)) return 'Equal risk, worked out each time you run the analysis';
-  return target.source === 'own' ? 'Your own weights' : null;
+  if (target.source === 'own') return 'Your own weights';
+  const template = target.source === 'template' && getTemplate(target.templateId);
+  return template ? `${template.name}, as published by the template` : null;
 };
 
 function Box({ S, ticker, weight, onWeight }) {
