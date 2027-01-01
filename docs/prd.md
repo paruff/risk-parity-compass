@@ -27,7 +27,7 @@ A balance is typed only for an account with no shares or cash entered.
 | FR-6 | Guardrails `rpr-80`, `guyton-klinger`, `vpw`; Social Security/pension netting; bridge years. Only `rpr-80` can be selected; the other two wait for FR-28 and [#81](https://github.com/paruff/risk-parity-compass/issues/81) | O1 | [M3](https://github.com/paruff/risk-parity-compass/milestone/3) |
 | FR-7 | Static vs guardrail outcome comparison on the Retirement tab | O1 | [M3](https://github.com/paruff/risk-parity-compass/milestone/3) |
 | FR-8 | Correctness remediation of M1–M3 (compounding, units, honest success rate, guardrail periods) | O7 | [M3.5](https://github.com/paruff/risk-parity-compass/milestone/4) |
-| FR-9 | Template library; compare up to 3 templates with the user's portfolio; diversification score | O4 | [M4](https://github.com/paruff/risk-parity-compass/milestone/5) |
+| FR-9 | Template library; loading a template sets my target to its weights, with Undo; compare up to 3 templates with the user's portfolio; diversification score | O4 | [M4](https://github.com/paruff/risk-parity-compass/milestone/5), [#147](https://github.com/paruff/risk-parity-compass/issues/147) |
 | FR-10 | Versioned storage v2, export/import, backup reminder | O5 | [M5](https://github.com/paruff/risk-parity-compass/milestone/6) |
 | FR-11 | Data resilience: stale-price cache, manual override, overlap reporting | O10 | [M5](https://github.com/paruff/risk-parity-compass/milestone/6) |
 | FR-12 | Accessibility: font scale, high contrast, print CSS, PDF via `window.print()` | O6 | [M5](https://github.com/paruff/risk-parity-compass/milestone/6) |

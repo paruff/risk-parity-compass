@@ -63,7 +63,7 @@ import { dueModules } from './utils/learning';
 import { NO_RATES } from './utils/harvest';
 import PlanTools from './components/PlanTools';
 import { whyIncomplete } from './components/TargetEditor';
-import { isSet, setWeight, withFunds } from './utils/target';
+import { fromTemplate, isSet, setWeight, withFunds } from './utils/target';
 import RetirementTab from './tabs/RetirementTab';
 import TradesTab from './tabs/TradesTab';
 import AnalysisTab from './tabs/AnalysisTab';
@@ -188,6 +188,16 @@ export default function App() {
   // ── The weights I chose (see utils/target.js). Undefined until a plan has them.
   const [target, setTarget] = useState(saved.target ?? undefined);
 
+  // What loading a template replaced. Undo lasts until my next change to the target, which makes
+  // a new target object.
+  const [replaced, setReplaced] = useState(null);
+  const applied = replaced && target === replaced.goal ? replaced : null;
+  const undoTemplate = () => {
+    setTickers(applied.tickers);
+    setTickerInput(applied.tickers.join(', '));
+    setTarget(applied.target);
+    setReplaced(null);
+  };
   const changeWeight = (ticker, percent) => setTarget(t => orNone(setWeight(t, ticker, percent)));
   const changeTickers = change => {
     const list = typeof change === 'function' ? change(tickers) : change;
@@ -752,7 +762,10 @@ export default function App() {
     const template = getTemplate(id);
     if (!template) return;
     const next = Object.keys(template.allocations);
-    const goal = orNone(withFunds(target, next));
+    const goal = fromTemplate(template, localDay());
+    // Loading the same template again keeps what was there before it.
+    const before = applied?.goal.templateId === id ? applied : { tickers, target };
+    setReplaced({ tickers: before.tickers, target: before.target, goal, name: template.name });
     setTickers(next);
     setTickerInput(next.join(', '));
     setTarget(goal);
@@ -1639,6 +1652,23 @@ export default function App() {
                 onClick={() => setPrefs(p => ({ ...p, sharesNoticeSeen: true }))}
               >
                 Got it
+              </button>
+            </div>
+          )}
+          {applied && (
+            <div
+              style={S.staleBanner}
+              role="status"
+              className="sd-noprint"
+              data-testid="template-applied"
+            >
+              <span>Your target is now {applied.name}.</span>
+              <button
+                type="button"
+                style={{ ...S.btn, width: 'auto', padding: '10px 16px' }}
+                onClick={undoTemplate}
+              >
+                Undo
               </button>
             </div>
           )}

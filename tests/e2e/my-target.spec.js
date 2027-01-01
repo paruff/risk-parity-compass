@@ -13,6 +13,38 @@ const PRICES = {
   SHY: { price: 80 },
   GLDM: { price: 80 },
 };
+// The other funds in the templates, and KBWP, which is in none.
+const MORE_PRICES = {
+  VUG: { price: 500 },
+  DBMF: { price: 25 },
+  KBWP: { price: 100 },
+  VGIT: { price: 50 },
+  PDBC: { price: 20 },
+  BIL: { price: 100 },
+  VGSH: { price: 50 },
+};
+// Each fund swings by a different amount, so that equal risk would not give these weights and a
+// run that ignored them would trade. VTI and VIOV swing alike, so equal risk splits those in half.
+const SWING = {
+  VTI: 10,
+  VIOV: 10,
+  VGLT: 6,
+  SHY: 1,
+  GLDM: 4,
+  VUG: 9,
+  DBMF: 3,
+  KBWP: 7,
+  VGIT: 2,
+  PDBC: 5,
+  BIL: 0.5,
+  VGSH: 1.5,
+};
+const HISTORIES = Object.fromEntries(
+  Object.entries({ ...PRICES, ...MORE_PRICES }).map(([ticker, own]) => [
+    ticker,
+    { ...own, closes: CLOSES.map((_, i) => 100 + Math.sin(i * 0.1) * SWING[ticker]) },
+  ])
+);
 const TRAD = 'Traditional IRA / 401k';
 const FUNDS = Object.keys(PRICES);
 const EQUAL_RISK = 'Equal risk, worked out each time you run the analysis';
@@ -37,7 +69,7 @@ const openTargets = page => page.getByRole('tab', { name: 'Risk Parity Targets' 
 
 // Saved once, not on every load, so that a reload shows what the app saved.
 async function open(page, plan) {
-  await mockPrices(page, CLOSES, undefined, PRICES);
+  await mockPrices(page, CLOSES, undefined, HISTORIES);
   await page.goto('/risk-parity-compass/');
   await page.evaluate(s => localStorage.setItem('rpcompass_state', JSON.stringify(s)), plan);
   await page.reload();
@@ -197,4 +229,105 @@ test.describe('Typing my own weights', () => {
       expect(await layoutProblems(card(page))).toEqual([]);
     });
   }
+});
+
+const applied = page => page.getByTestId('template-applied');
+const tickers = page => page.locator('#tickers-input');
+
+async function load(page, name) {
+  await page.getByRole('tab', { name: 'Portfolios' }).click();
+  await page.getByRole('button', { name: `Load ${name}` }).click();
+  await expect(page.getByText('✓ Analysis complete')).toBeVisible({ timeout: 15000 });
+}
+
+async function expectNoTrades(page) {
+  await page.getByRole('tab', { name: /^Trades/ }).click();
+  await expect(page.getByText('No trades needed.')).toBeVisible();
+}
+
+test.describe('Loading a template', () => {
+  const GB = 'Golden Butterfly';
+  const spread = {
+    Taxable: { VTI: 500, GLDM: 2500 },
+    [TRAD]: { VGLT: 4000, SHY: 2500 },
+    'Roth IRA': { VIOV: 2000 },
+  };
+  for (const [name, plan] of [
+    ['held at its weights', planWith(AT_TARGET)],
+    ['held at its weights across accounts', planWith({}, { currentHoldings: spread })],
+    [
+      '4 points from them',
+      planWith({ ...AT_TARGET, VTI: 600, VIOV: 1900, VGLT: 3800, SHY: 2375, GLDM: 2375 }),
+    ],
+    ['exactly 5 points from them', planWith({ ...AT_TARGET, SHY: 1875, KBWP: 500 })],
+  ]) {
+    test(`a portfolio ${name} needs no trades`, async ({ page }) => {
+      await open(page, { ...plan, tickers: ['VTI', 'VIOV'] });
+      await load(page, GB);
+      await expectNoTrades(page);
+    });
+  }
+
+  test('a fund outside it, past the band, is sold to reach it', async ({ page }) => {
+    await open(page, planWith({ ...AT_TARGET, SHY: 1250, KBWP: 1000 }));
+    await load(page, GB);
+    expect(await trades(page)).toEqual(['BUY SHY 1250.00', 'SELL KBWP 1000.00']);
+  });
+
+  // $1,000,000 at each template's weights, at the prices above.
+  for (const [name, held] of [
+    ['All Seasons (RPR Version)', { VTI: 750, VGLT: 8000, VGIT: 3000, GLDM: 937.5, PDBC: 3750 }],
+    ['Golden Ratio', { VUG: 420, VIOV: 2100, VGLT: 5200, GLDM: 2000, DBMF: 4000, BIL: 600 }],
+    ['Permanent Portfolio', { VTI: 625, VGLT: 5000, VGSH: 5000, GLDM: 3125 }],
+  ]) {
+    test(`${name}, already held, needs no trades`, async ({ page }) => {
+      await open(page, planWith(held, { tickers: ['VTI', 'VIOV'] }));
+      await load(page, name);
+      await expectNoTrades(page);
+    });
+  }
+
+  test('says so, and Undo brings back my funds and weights', async ({ page }) => {
+    await open(page, planWith(AT_TARGET, { tickers: ['VTI', 'VIOV'] }));
+    await type(page, { VTI: '60', VIOV: '40' });
+    await load(page, GB);
+    await expect(applied(page)).toContainText('Your target is now Golden Butterfly');
+    await openTargets(page);
+    await expect(source(page)).toHaveText('Golden Butterfly, as published by the template');
+    await expect(total(page)).toHaveText('Total 100.00% ✓');
+    await expect(box(page, 'SHY')).toHaveValue('20');
+    const { violations } = await new AxeBuilder({ page }).include('#panel-analysis').analyze();
+    expect(violations).toEqual([]);
+
+    await applied(page).getByRole('button', { name: 'Undo' }).click();
+    await expect(tickers(page)).toHaveValue('VTI, VIOV');
+    await expect(box(page, 'VTI')).toHaveValue('60');
+    await expect(box(page, 'VIOV')).toHaveValue('40');
+    await expect(source(page)).toHaveText('Your own weights');
+    await expect(applied(page)).toHaveCount(0);
+    await expect(page.getByText('Inputs changed since the last analysis.')).toBeVisible();
+  });
+
+  test('Undo brings back having no weights, even after loading twice', async ({ page }) => {
+    await open(page, planWith(AT_TARGET, { tickers: ['VTI', 'VIOV'] }));
+    await load(page, GB);
+    await page.getByRole('tab', { name: 'Portfolios' }).click();
+    await page.getByRole('button', { name: `Load ${GB}` }).click();
+    await applied(page).getByRole('button', { name: 'Undo' }).click();
+    await openTargets(page);
+    await expect(tickers(page)).toHaveValue('VTI, VIOV');
+    await expect(source(page)).toHaveText(EQUAL_RISK);
+    await expect.poll(async () => (await saved(page)).target).toBeUndefined();
+  });
+
+  test('one changed weight makes them my own and ends Undo', async ({ page }) => {
+    await open(page, planWith(AT_TARGET));
+    await load(page, GB);
+    await openTargets(page);
+    await expect(source(page)).toHaveText('Golden Butterfly, as published by the template');
+    await expect(applied(page)).toBeVisible();
+    await type(page, { VTI: '19' });
+    await expect(source(page)).toHaveText('Your own weights');
+    await expect(applied(page)).toHaveCount(0);
+  });
 });
