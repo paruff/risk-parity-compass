@@ -36,7 +36,7 @@ for (const [name, width, height] of [
     await expect(page.getByTestId('target-total')).toBeVisible();
     await expect(page.getByText('Loading prices…')).toHaveCount(0);
     await shot(`${name}-card`);
-    await page.getByRole('button', { name: '▶ Run Analysis' }).click();
+    await page.getByRole('button', { name: '▶ Run Analysis' }).last().click();
     await expect(page.getByTestId('target-chart')).toBeVisible({ timeout: 15000 });
     await page.getByTestId('target-chart').evaluate(el => el.parentElement.scrollIntoView());
     await shot(`${name}-chart`);
