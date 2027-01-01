@@ -64,6 +64,16 @@ test('Load template updates tickers and re-runs analysis', async ({ page }) => {
   ).toHaveCount(2, { timeout: 60000 });
 });
 
+test('Load Template makes its weights my target, and says so', async ({ page }) => {
+  await pickGoldenButterfly(page);
+  await page.getByRole('button', { name: 'Load Template' }).click();
+  await expect(page.getByTestId('template-applied')).toContainText(
+    'Your target is now Golden Butterfly'
+  );
+  await page.getByRole('tab', { name: 'Risk Parity Targets' }).click();
+  await expect(page.getByLabel('GLDM target, percent')).toHaveValue('20');
+});
+
 test('Portfolios tab shows diversification score and warnings', async ({ page }) => {
   await pickGoldenButterfly(page);
   await expect(page.getByText(/Diversification Score/i)).toBeVisible();
