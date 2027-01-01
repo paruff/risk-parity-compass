@@ -23,7 +23,8 @@ export default function PlanTools({ onExport, onImport, backupDue, prefs, setPre
     e.target.value = '';
     if (!file) return;
     try {
-      const { mustChoose, askAboutLots, lotsDropped } = onImport(await file.text());
+      const result = onImport(await file.text());
+      const { mustChoose, askAboutLots, lotsDropped, targetDropped } = result;
       const choices = [
         mustChoose && 'choose which value history to keep',
         askAboutLots && 'choose whether to keep your purchase lots',
@@ -35,6 +36,7 @@ export default function PlanTools({ onExport, onImport, backupDue, prefs, setPre
           choices.length > 0 && `On the Current Holdings tab, ${choices.join(', and ')}.`,
           lotsDropped > 0 &&
             `${lots} could not be read and ${lotsDropped === 1 ? 'was' : 'were'} left out.`,
+          targetDropped && 'Target weights that could not be read were left out.',
         ]
           .filter(Boolean)
           .join(' ')

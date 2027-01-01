@@ -177,6 +177,9 @@ export default function App() {
     () => saved.currentHoldings ?? Object.fromEntries(ACCOUNT_TYPES.map(a => [a, {}]))
   );
 
+  // ── The weights I chose (see utils/target.js). Undefined until a plan has them.
+  const [target, setTarget] = useState(saved.target ?? undefined);
+
   // ── What was paid for shares in the taxable account (see utils/lots.js)
   const [lots, setLots] = useState(saved.lots ?? {});
   const [sellFirst, setSellFirst] = useState(saved.sellFirst ?? 'oldest');
@@ -264,6 +267,7 @@ export default function App() {
   useEffect(() => {
     saveState({
       tickers,
+      target,
       lookback,
       threshold,
       accounts,
@@ -284,6 +288,7 @@ export default function App() {
     });
   }, [
     tickers,
+    target,
     lookback,
     threshold,
     accounts,
@@ -866,6 +871,7 @@ export default function App() {
 
   const currentState = () => ({
     tickers,
+    target,
     lookback,
     threshold,
     accounts,
@@ -900,6 +906,7 @@ export default function App() {
       setTickers(state.tickers);
       setTickerInput(state.tickers.join(', '));
     }
+    setTarget(state.target ?? undefined); // a file without one is from an older plan
     if (state.lookback) setLookback(state.lookback);
     if (state.threshold) setThreshold(state.threshold);
     if (state.accounts) {
@@ -926,7 +933,8 @@ export default function App() {
     if (state.extraTemplateIds) setExtraTemplateIds(state.extraTemplateIds);
     if (state.comparisonMode !== undefined) setComparisonMode(state.comparisonMode);
     if (imported.length) persistScenarios(imported);
-    return { mustChoose, askAboutLots, lotsDropped: plan.lotsDropped };
+    const { lotsDropped, targetDropped } = plan;
+    return { mustChoose, askAboutLots, lotsDropped, targetDropped };
   };
 
   const persistScenarios = ns => {
@@ -941,6 +949,7 @@ export default function App() {
         name,
         timestamp: Date.now(),
         tickers,
+        target,
         lookback,
         threshold,
         accounts,
@@ -957,6 +966,7 @@ export default function App() {
     if (ownedIn({ ...now, ...s }) !== ownedIn(now)) pauseSaving();
     setTickers(s.tickers);
     setTickerInput(s.tickers.join(', '));
+    setTarget(s.target ?? undefined);
     if (s.lookback) setLookback(s.lookback);
     if (s.threshold) setThreshold(s.threshold);
     if (s.accounts) {

@@ -159,6 +159,37 @@ function cleanLotFields(saved) {
   return { fields, dropped };
 }
 
+const TARGET_SOURCES = ['template', 'own', 'equal-risk', 'earlier', 'example'];
+
+// The chosen target (see target.js), checked. Null when its weights or their source can't be read.
+function cleanTarget(value) {
+  const { weights, source } = isObject(value) ? value : {};
+  if (!isObject(weights) || !TARGET_SOURCES.includes(source)) return null;
+  const usable = Object.entries(weights).every(
+    ([t, w]) => TICKER.test(t) && (w === null || (Number.isFinite(w) && w >= 0 && w <= 1))
+  );
+  if (!usable) return null;
+  const { templateId, setOn, lookback, asked } = value;
+  return {
+    weights,
+    source,
+    templateId: isText(templateId) ? templateId : null,
+    setOn: isDay(setOn) ? setOn : null,
+    lookback: LOOKBACK_OPTIONS.includes(lookback) ? lookback : null,
+    asked: asked === true,
+  };
+}
+
+// A target that can't be read is left out, so its plan is treated as an older one. Like purchase
+// lots it is not one of PLAN_FIELDS: it never blocks an import or drops a scenario.
+function cleanTargetField(saved) {
+  if (!isObject(saved) || saved.target == null) return { fields: saved, damaged: false };
+  const { target, ...fields } = saved;
+  const checked = cleanTarget(target);
+  if (checked) fields.target = checked;
+  return { fields, damaged: !checked };
+}
+
 const isScenario = x =>
   isObject(x) && x.tickers && (x.name === undefined || isText(x.name)) && !invalidField(x);
 
@@ -229,11 +260,14 @@ export function loadSaved() {
   if (stateText && !isObject(parse(stateText))) parts.push('saved plan');
   const { fields, bad } = repair(loadState());
   parts.push(...bad.map(k => PART_NAMES[k]));
-  const { fields: state, dropped } = cleanLotFields(fields);
+  const { fields: lotted, dropped } = cleanLotFields(fields);
   if (dropped > 0) parts.push('purchase lots');
+  const { fields: state, damaged: badTarget } = cleanTargetField(lotted);
 
   const found = loadScenarios();
-  const scenarios = found.map(x => (isObject(x) ? repair(x).fields : x)).filter(isScenario);
+  const checked = found.map(x => cleanTargetField(isObject(x) ? repair(x).fields : x));
+  const scenarios = checked.map(c => c.fields).filter(isScenario);
+  if (badTarget || checked.some(c => c.damaged)) parts.push('target weights');
   if (
     (scenariosText && !Array.isArray(parse(scenariosText))) ||
     !found.every(x => isScenario(x) && repair(x).bad.length === 0)
@@ -279,7 +313,8 @@ export const damagedFile = ({ state, scenarios, history }) =>
     2
   );
 
-// `lots` is null when the file has none that can be read. Damaged lots never block the import.
+// `lots` is null when the file has none that can be read. Damaged lots never block the import, and
+// nor does a damaged target: `targetDropped` says that one was left out.
 export function importPlan(json) {
   let doc;
   try {
@@ -303,15 +338,18 @@ export function importPlan(json) {
   }
   const { fields, dropped } = cleanLotFields(s);
   const { lots = {}, ...rest } = fields;
-  const state = { ...rest, schemaVersion: SCHEMA_VERSION };
+  const plan = cleanTargetField(rest);
+  const checked = scenarios.map(cleanTargetField);
+  const state = { ...plan.fields, schemaVersion: SCHEMA_VERSION };
   if (s.manualPrices !== undefined) state.manualPrices = cleanManualPrices(s.manualPrices);
   const { values } = cleanHistory(doc.history).history;
   return {
     state,
-    scenarios,
+    scenarios: checked.map(c => c.fields),
     history: values.length > 0 ? { ...NO_HISTORY, values } : null,
     lots: Object.keys(lots).length > 0 ? lots : null,
     lotsDropped: dropped,
+    targetDropped: plan.damaged || checked.some(c => c.damaged),
   };
 }
 
