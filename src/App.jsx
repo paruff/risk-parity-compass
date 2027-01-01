@@ -62,6 +62,8 @@ import LearnTab from './LearnTab';
 import { dueModules } from './utils/learning';
 import { NO_RATES } from './utils/harvest';
 import PlanTools from './components/PlanTools';
+import { whyIncomplete } from './components/TargetEditor';
+import { isSet, setWeight, withFunds } from './utils/target';
 import RetirementTab from './tabs/RetirementTab';
 import TradesTab from './tabs/TradesTab';
 import AnalysisTab from './tabs/AnalysisTab';
@@ -101,6 +103,12 @@ const DEFAULT_RETIREMENT = {
   socialSecurityStartAge: 67,
   pensionStartAge: 65,
 };
+
+// A target with nothing filled in is no target: equal risk is then worked out on each run.
+const orNone = target => (isSet(target) ? target : undefined);
+// The weights to use for `list`, or null when none is filled in.
+const chosenFor = (target, list) =>
+  isSet(target) ? Object.fromEntries(list.map(t => [t, target.weights[t] ?? 0])) : null;
 
 const saveFile = (name, text) => {
   const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
@@ -179,6 +187,13 @@ export default function App() {
 
   // ── The weights I chose (see utils/target.js). Undefined until a plan has them.
   const [target, setTarget] = useState(saved.target ?? undefined);
+
+  const changeWeight = (ticker, percent) => setTarget(t => orNone(setWeight(t, ticker, percent)));
+  const changeTickers = change => {
+    const list = typeof change === 'function' ? change(tickers) : change;
+    setTickers(list);
+    setTarget(t => orNone(withFunds(t, list)));
+  };
 
   // ── What was paid for shares in the taxable account (see utils/lots.js)
   const [lots, setLots] = useState(saved.lots ?? {});
@@ -314,19 +329,22 @@ export default function App() {
     sources.map(b => (b.source === 'shares' ? b.source : b.balance))
   );
   const hasMoney = sources.some(b => b.source !== 'empty');
-  const canRun = tickers.length > 0 && hasMoney;
+  const incomplete = whyIncomplete(target, tickers);
+  const canRun = tickers.length > 0 && hasMoney && !incomplete;
+  const runOff = incomplete && `Run Analysis is off: ${incomplete}`;
   // Only inputs that feed Run Analysis; retirement inputs are applied by Calculate.
   const signatureWith = useCallback(
-    (overrides, list = tickers) =>
+    (overrides, list = tickers, goal = target) =>
       JSON.stringify({
         tickers: list,
+        target: chosenFor(goal, list),
         lookback,
         threshold,
         typedInUse,
         held: entered(currentHoldings),
         overrides: Object.entries(overrides).sort(),
       }),
-    [tickers, lookback, threshold, typedInUse, currentHoldings]
+    [tickers, target, lookback, threshold, typedInUse, currentHoldings]
   );
   // A typed price counts only while its box is on screen, which is while the quote is stale.
   const overrides = activeOverrides(priceOverrides, staleQuotes);
@@ -470,7 +488,8 @@ export default function App() {
   // ── Run analysis
   // `list` and `showTab` let a template run on its own tickers without waiting for a render.
   const runAnalysis = useCallback(
-    async ({ list = tickers, showTab = 'analysis' } = {}) => {
+    async ({ list = tickers, showTab = 'analysis', goal = target } = {}) => {
+      if (whyIncomplete(goal, list)) return setTab('analysis'); // the card says what is missing
       setAnalysisState('loading');
       setErrorMsg('');
       setFailedTicker('');
@@ -534,7 +553,7 @@ export default function App() {
 
         const newCloses = alignCloses(results.filter(r => list.includes(r.ticker)));
         const corr = correlationMatrix(newCloses);
-        const weights = ercWeights(newVols, corr);
+        const weights = chosenFor(goal, list) ?? ercWeights(newVols, corr);
         const allocation = taxLocationWaterfall(weights, runPrices, values, total);
         const newTrades = generateTrades(currentHoldings, allocation, runPrices, total, threshold);
 
@@ -558,7 +577,7 @@ export default function App() {
         setPerfData(perf);
         setAnalysisState('done');
         setLastFetch(new Date().toISOString());
-        setLastRunSignature(signatureWith({ ...usedManual, ...usedOverrides }, list));
+        setLastRunSignature(signatureWith({ ...usedManual, ...usedOverrides }, list, goal));
         setTab(showTab);
       } catch (e) {
         setErrorMsg(e.message ?? String(e));
@@ -568,6 +587,7 @@ export default function App() {
     },
     [
       tickers,
+      target,
       lookback,
       accounts,
       currentHoldings,
@@ -732,9 +752,11 @@ export default function App() {
     const template = getTemplate(id);
     if (!template) return;
     const next = Object.keys(template.allocations);
+    const goal = orNone(withFunds(target, next));
     setTickers(next);
     setTickerInput(next.join(', '));
-    if (hasMoney) runAnalysis({ list: next, showTab: 'portfolios' });
+    setTarget(goal);
+    if (hasMoney) runAnalysis({ list: next, showTab: 'portfolios', goal });
   };
 
   // ── UI helpers
@@ -820,7 +842,7 @@ export default function App() {
       .split(/[,\s]+/)
       .map(t => t.trim().toUpperCase())
       .filter(Boolean);
-    setTickers(parsed);
+    changeTickers(parsed);
   };
 
   // Applies what can be read and returns { rows, skipped } so the tab can say what happened.
@@ -1439,6 +1461,7 @@ export default function App() {
           >
             {analysisState === 'loading' ? '⏳ Fetching data…' : '▶ Run Analysis'}
           </button>
+          {runOff && <div style={{ fontSize: 13, color: C.warning, marginTop: 8 }}>{runOff}</div>}
 
           {analysisState === 'done' && (
             <div
@@ -1624,8 +1647,14 @@ export default function App() {
               <span>Inputs changed since the last analysis.</span>
               <button
                 type="button"
-                style={{ ...S.btn, width: 'auto', padding: '10px 16px' }}
+                style={{
+                  ...S.btn,
+                  width: 'auto',
+                  padding: '10px 16px',
+                  ...(incomplete ? S.btnDisabled : {}),
+                }}
                 onClick={() => runAnalysis()}
+                disabled={Boolean(incomplete)}
               >
                 Recalculate
               </button>
@@ -1771,6 +1800,8 @@ export default function App() {
           {tab === 'analysis' && (
             <AnalysisTab
               S={S}
+              target={target}
+              onWeight={changeWeight}
               analysisState={analysisState}
               corrMatrix={corrMatrix}
               currentCash={totalCash}
@@ -1786,7 +1817,7 @@ export default function App() {
               runAnalysis={runAnalysis}
               setRetryCountdown={setRetryCountdown}
               setTickerInput={setTickerInput}
-              setTickers={setTickers}
+              setTickers={changeTickers}
               targetAllocation={targetAllocation}
               targetWeights={targetWeights}
               threshold={threshold}
@@ -1868,6 +1899,9 @@ export default function App() {
 
           {isMobile && (
             <div style={S.mobileAction}>
+              {runOff && (
+                <div style={{ fontSize: 13, color: C.warning, marginBottom: 6 }}>{runOff}</div>
+              )}
               <button
                 type="button"
                 style={{

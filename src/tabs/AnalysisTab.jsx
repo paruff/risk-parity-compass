@@ -12,6 +12,7 @@ import ErrorBoundary from '../components/ErrorBoundary';
 import PerformanceChart from '../components/PerformanceChart';
 import RiskContribution from '../components/RiskContribution';
 import TargetChart from '../components/TargetChart';
+import TargetEditor from '../components/TargetEditor';
 import Tooltip from '../components/Tooltip';
 
 export default function AnalysisTab({
@@ -40,6 +41,8 @@ export default function AnalysisTab({
   trades,
   uninvested = null,
   vols,
+  target,
+  onWeight,
 }) {
   // Cash is a real current weight with a 0% target, so it shows as drift until trades deploy it.
   // So is a holding outside the ticker list, which the trades sell.
@@ -63,6 +66,8 @@ export default function AnalysisTab({
   return (
     <ErrorBoundary>
       <div role="tabpanel" id="panel-analysis" aria-labelledby="tab-analysis">
+        <TargetEditor S={S} tickers={tickers} target={target} onWeight={onWeight} />
+
         {analysisState === 'idle' && (
           <div style={{ color: C.onSurfaceMuted, textAlign: 'center', marginTop: 60 }}>
             Enter your holdings and click{' '}
