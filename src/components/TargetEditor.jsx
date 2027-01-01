@@ -20,7 +20,7 @@ const line = target => {
   return template ? `${template.name}, as published by the template` : null;
 };
 
-function Box({ S, ticker, weight, onWeight }) {
+function Box({ S, ticker, label = ticker, weight, onWeight }) {
   const [draft, setDraft] = useState(null); // text while typing, so "33." can become "33.5"
   const saved = weight == null ? '' : Math.round(weight * 10000) / 100;
   return (
@@ -29,7 +29,7 @@ function Box({ S, ticker, weight, onWeight }) {
         htmlFor={`target-${ticker}`}
         style={{ fontFamily: 'monospace', fontWeight: 600, minWidth: 64 }}
       >
-        {ticker}
+        {label}
       </label>
       <input
         id={`target-${ticker}`}
@@ -38,7 +38,7 @@ function Box({ S, ticker, weight, onWeight }) {
         min={0}
         max={100}
         step={0.01}
-        aria-label={`${ticker} target, percent`}
+        aria-label={`${label} target, percent`}
         placeholder="0"
         className="sd-input"
         style={{ ...S.input, width: 120 }}
@@ -58,7 +58,7 @@ function Box({ S, ticker, weight, onWeight }) {
   );
 }
 
-// "My target": one box for each fund in the ticker list.
+// "My target": one box for each fund in the ticker list, and one for cash.
 export default function TargetEditor({ S, tickers, target, onWeight }) {
   const funds = [...new Set(tickers)].filter(t => t !== CASH);
   const source = line(target);
@@ -74,8 +74,15 @@ export default function TargetEditor({ S, tickers, target, onWeight }) {
         </div>
       )}
       <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
-        {funds.map(t => (
-          <Box key={t} S={S} ticker={t} weight={target?.weights[t]} onWeight={onWeight} />
+        {[...funds, CASH].map(t => (
+          <Box
+            key={t}
+            S={S}
+            ticker={t}
+            label={t === CASH ? 'Cash' : t}
+            weight={target?.weights[t]}
+            onWeight={onWeight}
+          />
         ))}
       </ul>
       {isSet(target) && (

@@ -44,10 +44,11 @@ export default function AnalysisTab({
   target,
   onWeight,
 }) {
-  // Cash is a real current weight with a 0% target, so it shows as drift until trades deploy it.
-  // So is a holding outside the ticker list, which the trades sell.
+  // Cash has a row when it is held or has a target; with no target, its target is 0%.
+  // A holding outside the ticker list has a 0% target too, and the trades sell it.
   const unlisted = held.filter(t => !tickers.includes(t));
-  const weightRows = [...tickers, ...unlisted, ...(currentCash > 0 ? [CASH] : [])];
+  const targetCash = targetWeights[CASH] > 0 ? [CASH] : [];
+  const weightRows = [...tickers, ...unlisted, ...(currentCash > 0 ? [CASH] : targetCash)];
   const valueOf = t => (t === CASH ? currentCash : (currentValueByTicker[t] ?? 0));
   const noPrice = t => unlisted.includes(t) && !currentValueByTicker[t];
   const entries = weightRows.map(t => ({
@@ -269,7 +270,7 @@ export default function AnalysisTab({
                     </tr>
                   </thead>
                   <tbody>
-                    {tickers.map(t => (
+                    {[...tickers, ...targetCash].map(t => (
                       <tr key={t}>
                         <td
                           style={{
@@ -333,12 +334,15 @@ export default function AnalysisTab({
               </div>
             </div>
 
-            <RiskContribution
-              S={S}
-              tickers={tickers}
-              targetWeights={targetWeights}
-              riskContrib={riskContrib}
-            />
+            {/* Cash carries no risk, so a target of only cash has none to share out. */}
+            {tickers.some(t => targetWeights[t] > 0) && (
+              <RiskContribution
+                S={S}
+                tickers={tickers}
+                targetWeights={targetWeights}
+                riskContrib={riskContrib}
+              />
+            )}
 
             <CorrelationMatrix S={S} tickers={tickers} corrMatrix={corrMatrix} />
 

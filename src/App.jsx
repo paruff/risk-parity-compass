@@ -738,6 +738,7 @@ export default function App() {
         mcStats: mc.stats,
         guardrailComparison,
         mcMethod: useBootstrap ? 'bootstrap' : 'gaussian',
+        cashEarnsNothing: held[CASH] > 0 && rolling.basis !== 'long-run',
         bufferStatus: {
           months: retirement.cashBufferMonths,
           remainingMonths:

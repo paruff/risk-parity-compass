@@ -457,6 +457,12 @@ export default function RetirementTab({
                   with a qualified advisor.
                 </div>
 
+                {retirementResults.cashEarnsNothing && (
+                  <p data-testid="cash-no-return" style={{ color: C.onSurfaceMuted, fontSize: 13 }}>
+                    Cash in your target earns nothing here, because the 1928–2025 series isn’t used.
+                  </p>
+                )}
+
                 {/* Drawdown Backtest Chart */}
                 <div style={S.card}>
                   <div style={S.cardTitle}>Historical SWR/PWR by Start Year</div>
