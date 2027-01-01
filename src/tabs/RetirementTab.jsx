@@ -13,6 +13,9 @@ import {
 // Accounts with required minimum distributions. A Roth IRA has none while its owner is alive (IRS).
 const RMD_ACCOUNT_TYPES = ['Traditional IRA / 401k'];
 
+// The small line under a figure that says what it is worked out from.
+const BASIS = { color: C.onSurfaceMuted, fontSize: 12, marginTop: 4, marginBottom: 8 };
+
 export default function RetirementTab({
   S,
   accounts,
@@ -36,6 +39,14 @@ export default function RetirementTab({
           rothConversionAnnual: retirement.rothConversionAnnual,
         })
       : null;
+
+  // The history behind the rolling figures, and behind the ETFs' own path.
+  const longRun = retirementResults?.basis === 'long-run';
+  const history = longRun ? '1928–2025 annual index proxies' : 'your ETFs’ own monthly history';
+  // A target that is all cash has no ETF history to be limited by.
+  const ownHistory = Boolean(retirementResults?.limitedBy);
+  // The drift setting the projection on screen was worked out with, not the one typed since.
+  const zeroDrift = yearly && JSON.parse(retirementResults.inputs).retirement.driftMode === 'zero';
 
   return (
     <ErrorBoundary>
@@ -354,10 +365,12 @@ export default function RetirementTab({
                   {retirementResults.withheld
                     ? `SWR / PWR / success withheld: ${retirementResults.withheldReason}. `
                     : ''}
-                  Historical windows: {retirementResults.windowCount}
-                  {retirementResults.basis === 'long-run'
-                    ? ' (1928–2025 annual index proxies, not your ETFs’ own history)'
-                    : ''}
+                  Your target portfolio, not the mix you hold now, starting at today’s account
+                  total. SWR, PWR, success, max drawdown and the start-year chart use {history}
+                  {longRun ? ', not your ETFs’ own history' : ''}. Historical windows:{' '}
+                  {retirementResults.windowCount}. Max drawdown is the biggest fall in your
+                  inflation-adjusted balance, withdrawals included, so it is more than a market
+                  loss.
                 </div>
                 {/* Metric Cards */}
                 <div
@@ -396,7 +409,7 @@ export default function RetirementTab({
                     <div className="sd-metricVal" style={S.metricVal} data-testid="metric-maxdd">
                       {(retirementResults.maxDrawdown * 100).toFixed(1)}%
                     </div>
-                    <div style={S.metricLbl}>Max Drawdown</div>
+                    <div style={S.metricLbl}>Max Drawdown (incl. Withdrawals)</div>
                   </div>
                   <div className="sd-card" style={S.card}>
                     <div className="sd-metricVal" style={S.metricVal} data-testid="metric-horizon">
@@ -407,6 +420,11 @@ export default function RetirementTab({
                       {retirementResults.limitedBy
                         ? ` (limited by ${retirementResults.limitedBy})`
                         : ''}
+                    </div>
+                    <div style={BASIS} data-testid="basis-horizon">
+                      {ownHistory
+                        ? `Your ETFs’ own price history.${longRun ? ' Not used for SWR, PWR, success or drawdown.' : ''}`
+                        : '1928–2025 annual index proxies.'}
                     </div>
                   </div>
                   {retirementResults.bridgeYears != null && retirementResults.bridgeYears > 0 && (
@@ -423,6 +441,11 @@ export default function RetirementTab({
                           '—'}
                       </div>
                       <div style={S.metricLbl}>Cash Buffer Remaining (Mo)</div>
+                      <div style={BASIS} data-testid="basis-buffer">
+                        {ownHistory
+                          ? 'Target portfolio, one run through your ETFs’ own price history.'
+                          : 'Target portfolio, with cash at no return.'}
+                      </div>
                     </div>
                   )}
                 </div>
@@ -460,6 +483,9 @@ export default function RetirementTab({
                 {/* Drawdown Backtest Chart */}
                 <div style={S.card}>
                   <div style={S.cardTitle}>Historical SWR/PWR by Start Year</div>
+                  <div style={BASIS} data-testid="basis-backtest">
+                    Target portfolio on {history}.
+                  </div>
                   <DrawdownBacktestChart
                     samples={retirementResults.samples}
                     horizonYears={retirement.horizonYears}
@@ -500,8 +526,9 @@ export default function RetirementTab({
                       </table>
                     </div>
                     <div style={{ color: C.onSurfaceMuted, fontSize: 12, marginTop: 8 }}>
-                      Both runs use the same simulated markets (seed 42); only the spending rule
-                      differs. Guardrails are models, not guarantees.
+                      Both runs use your target portfolio and the same simulated markets (seed 42),
+                      built by the method under the fan chart below; only the spending rule differs.
+                      Guardrails are models, not guarantees.
                     </div>
                   </div>
                 )}
@@ -510,9 +537,10 @@ export default function RetirementTab({
                 <div style={S.card}>
                   <div style={S.cardTitle}>Monte Carlo Fan Chart (P10–P90)</div>
                   <p data-testid="mc-method" style={{ color: C.onSurfaceMuted, fontSize: 12 }}>
+                    Your target portfolio.{' '}
                     {retirementResults.mcMethod === 'bootstrap'
-                      ? 'Method: resampled calendar years 1928–2025 from index proxies (annual data, not your ETFs’ own history).'
-                      : 'Method: Gaussian shocks with constant correlation; a holding has no long-run proxy.'}
+                      ? `Method: resampled calendar years 1928–2025 from index proxies (annual data, not your ETFs’ own history).${zeroDrift ? ' The Zero drift setting has no effect with this method.' : ''}`
+                      : `Method: Gaussian shocks with constant correlation; a holding has no long-run proxy. Volatility and correlation come from the prices in your last analysis; average return ${zeroDrift ? 'set to zero' : 'from your ETFs’ own price history'}.`}
                   </p>
                   <FanChart
                     bands={retirementResults.bands}
@@ -528,6 +556,10 @@ export default function RetirementTab({
                     <span style={{ fontSize: 11, color: C.onSurfaceMuted, marginLeft: 8 }}>
                       Table: {RMD_TABLE_VERSION}
                     </span>
+                  </div>
+                  <div style={BASIS} data-testid="basis-rmd">
+                    Uses today’s Traditional IRA / 401k balance at every age: no growth, no
+                    withdrawals, no price history.
                   </div>
                   <div style={S.tableWrap}>
                     <table className="sd-table" style={S.table}>
@@ -574,6 +606,10 @@ export default function RetirementTab({
                 {/* Withdrawal Sequencing Table */}
                 <div style={S.card}>
                   <div style={S.cardTitle}>Withdrawal Sequencing</div>
+                  <div style={BASIS} data-testid="basis-sequencing">
+                    This year only, from today’s account balances: spending after Social Security
+                    and pension, and any required minimum distribution. No price history.
+                  </div>
                   <div style={S.tableWrap}>
                     <table className="sd-table" style={S.table} aria-label="Yearly withdrawals">
                       <thead>

@@ -48,10 +48,10 @@ test('with proxy history, each figure says which portfolio and history it uses',
 
   await expect(page.getByTestId('metric-horizon')).toHaveText('50.0 yr');
   await expect(page.getByTestId('basis-horizon')).toHaveText(
-    'Your funds’ own price history. Not used for SWR, PWR, success or drawdown.'
+    'Your ETFs’ own price history. Not used for SWR, PWR, success or drawdown.'
   );
   await expect(page.getByTestId('basis-buffer')).toHaveText(
-    'Target portfolio, one run through your funds’ own price history.'
+    'Target portfolio, one run through your ETFs’ own price history.'
   );
   await expect(page.getByTestId('basis-backtest')).toHaveText(
     'Target portfolio on 1928–2025 annual index proxies.'
@@ -87,18 +87,18 @@ test('with no proxy for a fund, figures say they use the funds’ own history', 
   // 600 months, 360 to a window: 600 − 360 + 1 = 241 windows.
   await expect(basis).toContainText('Historical windows: 241');
   await expect(basis).not.toContainText('1928');
-  await expect(page.getByTestId('basis-horizon')).toHaveText('Your funds’ own price history.');
+  await expect(page.getByTestId('basis-horizon')).toHaveText('Your ETFs’ own price history.');
   await expect(page.getByTestId('basis-backtest')).toHaveText(
     'Target portfolio on your ETFs’ own monthly history.'
   );
   const method = page.getByTestId('mc-method');
   await expect(method).toContainText('Your target portfolio. Method: Gaussian shocks');
   await expect(method).toContainText(
-    'Volatility and correlation come from the prices in your last analysis; average return from your funds’ own price history.'
+    'Volatility and correlation come from the prices in your last analysis; average return from your ETFs’ own price history.'
   );
   // The words follow the projection on screen, not an input changed since.
   await page.selectOption('#ret-drift-mode', 'zero');
-  await expect(method).toContainText('average return from your funds’ own price history.');
+  await expect(method).toContainText('average return from your ETFs’ own price history.');
   await recalculate(page);
   await expect(method).toContainText('average return set to zero.');
 });
