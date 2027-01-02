@@ -20,6 +20,7 @@ A balance is typed only for an account with no shares or cash entered.
 |---|---|---|---|
 | FR-1 | Targets are the weights I load or type in. They stay the same until I change them; with none filled in, equal-risk-contribution weights are worked out on each run. Tax-location waterfall, drift-threshold trades | O4, O9 | MVP, [#147](https://github.com/paruff/risk-parity-compass/issues/147) |
 | FR-1a | Weights must total 100%, and every fund needs one. Until then the app says what is missing and suggests no trades. It never adjusts weights to fit | O7, O9 | [#147](https://github.com/paruff/risk-parity-compass/issues/147) |
+| FR-1c | Cash can have a target | O4, O9 | [#147](https://github.com/paruff/risk-parity-compass/issues/147) |
 | FR-2 | Retirement inputs → SWR, PWR, success probability, max drawdown, effective horizon | O1 | [M1](https://github.com/paruff/risk-parity-compass/milestone/1) |
 | FR-3 | Monthly drawdown with inflation and cash buffer; rolling historical backtest | O2 | [M1](https://github.com/paruff/risk-parity-compass/milestone/1), [M2](https://github.com/paruff/risk-parity-compass/milestone/2) |
 | FR-4 | Seeded Monte Carlo with withdrawals, percentile fan chart | O1, O2 | [M1](https://github.com/paruff/risk-parity-compass/milestone/1) |

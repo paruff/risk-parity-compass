@@ -17,6 +17,8 @@
 - **Success rate replays your portfolio** — each historical start date is replayed from your own portfolio value with your own spending. Before 2026-11-13 later start dates were tested with a compounded, much larger balance, which overstated the success rate; expect a lower figure than earlier versions showed.
 - **Gaussian Monte Carlo drift** — a ticker's historical growth rate is used as its expected return and the usual −σ²/2 volatility drag is then subtracted, so the median simulated path grows more slowly than the history did. This is conservative.
 - **Trades rebalance everything once the band is breached** — no trades are suggested while every ticker is inside the threshold. Once one is outside, trades are listed per account to reach the full target allocation, including moving a ticker between accounts; in a taxable account that can realise gains.
+- **A gap in cash alone sets off no trades** — only a fund outside the trade trigger does. The chart still shows how far cash is from its target.
+- **Cash can earn nothing in retirement results** — it earns the T-bill rate only when the 1928–2025 series is used. Otherwise it earns nothing, and the Retirement tab says so.
 - **Constant inflation** — the retirement engine assumes a single, constant inflation rate over the entire horizon. Real inflation varies.
 - **Guardrail selector** — the Retirement tab offers None and RPR-80. Guyton-Klinger and VPW exist in `guardrailSpend` but are not selectable, and Guyton-Klinger's state is not carried between years inside the Monte Carlo.
 - **Guardrails are models, not guarantees** — RPR-80, Guyton-Klinger, and VPW are spending *rules*, not promises. They reduce sequence risk but don't eliminate it.
