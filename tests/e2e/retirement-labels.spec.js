@@ -107,19 +107,3 @@ test('with no proxy for a fund, figures say they use the funds’ own history', 
   await recalculate(page);
   await expect(method).toContainText('average return set to zero.');
 });
-
-// TEMPORARY: prints screenshots to the CI log. Remove before merge.
-for (const [name, width, height] of [
-  ['desktop', 1280, 3300],
-  ['phone', 390, 6000],
-]) {
-  test(`screenshot ${name}`, async ({ page }) => {
-    // Calculate first: on a phone the Run Analysis button is in a drawer.
-    await calculate(page, ['SPY', 'TLT', 'GLD']);
-    await page.setViewportSize({ width, height });
-    const shot = await page.locator('#panel-retirement').screenshot({ type: 'jpeg', quality: 55 });
-    const text = shot.toString('base64');
-    for (let i = 0; i < text.length; i += 4000)
-      console.log(`SHOT ${name} ${String(i / 4000).padStart(4, '0')} ${text.slice(i, i + 4000)}`);
-  });
-}
