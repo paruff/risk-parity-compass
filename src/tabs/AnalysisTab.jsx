@@ -63,6 +63,7 @@ export default function AnalysisTab({
   const chartRows = targetRows(entries, totalValue, threshold);
   // One just taken off the list keeps its last target until the next analysis.
   const untargeted = unlisted.filter(t => !targetWeights[t]);
+  const suggestions = failedTicker ? closestTickers(failedTicker) : [];
 
   return (
     <ErrorBoundary>
@@ -80,10 +81,10 @@ export default function AnalysisTab({
         {analysisState === 'error' && (
           <div style={S.error}>
             <strong>Error fetching market data:</strong> {errorMsg}
-            {failedTicker && (
+            {suggestions.length > 0 && (
               <div style={{ marginTop: 8, color: C.onSurfaceMuted }}>
                 Did you mean:{' '}
-                {closestTickers(failedTicker).map(s => (
+                {suggestions.map(s => (
                   <button
                     key={s}
                     onClick={() => {

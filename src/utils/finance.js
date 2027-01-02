@@ -119,10 +119,13 @@ function levenshtein(a, b) {
   return dp[m][n];
 }
 
-// Closest candidate symbols to a (possibly mistyped) ticker.
+// Closest candidate symbols to a mistyped ticker. A fund the app already knows isn't mistyped.
 function closestTickers(ticker, candidates = COMMON_ETFS, limit = 3) {
+  const typed = ticker.toUpperCase();
+  if (typed in TAX_INEFFICIENCY || COMMON_ETFS.includes(typed)) return [];
   return candidates
-    .map(c => ({ c, d: levenshtein(ticker.toUpperCase(), c) }))
+    .filter(c => c !== typed)
+    .map(c => ({ c, d: levenshtein(typed, c) }))
     .sort((x, y) => x.d - y.d || x.c.localeCompare(y.c))
     .slice(0, limit)
     .map(x => x.c);

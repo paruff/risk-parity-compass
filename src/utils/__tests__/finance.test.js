@@ -67,8 +67,14 @@ describe('generateTrades', () => {
 });
 
 describe('closestTickers', () => {
-  it('suggests exact match first', () => {
-    expect(closestTickers('SPY')[0]).toBe('SPY');
+  it('offers nothing for a fund the app knows, which only lacks prices', () => {
+    expect(closestTickers('SPY')).toEqual([]);
+    expect(closestTickers('spy')).toEqual([]);
+    // Known, but not in the suggestion list.
+    expect(closestTickers('VGLT')).toEqual([]);
+  });
+  it('never suggests the ticker that failed', () => {
+    expect(closestTickers('ABC', ['ABC', 'ABD'])).toEqual(['ABD']);
   });
   it('suggests near miss (VOO for VOOO)', () => {
     expect(closestTickers('VOOO')).toContain('VOO');
