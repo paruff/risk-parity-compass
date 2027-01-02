@@ -129,6 +129,7 @@ Until PR 8, a plan with no weights filled in works as today: equal risk, worked 
 |---|---|
 | `src/utils/target.js` and its tests | `roundSuggestion(weights, cash)`: round each down to 0.1%, then give 0.1% to the largest remainders |
 | `src/components/TargetEditor.jsx`, `src/App.jsx` | The button, the two columns, "Use these weights" and "Cancel"; the dated line |
+| `src/tabs/AnalysisTab.jsx` | Passes the suggestion to the card |
 | `src/App.jsx` | The look-back box gets help text saying it no longer changes targets |
 | `tests/e2e/my-target.spec.js` | |
 | `docs/prd.md` | FR-1b |

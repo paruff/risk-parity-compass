@@ -427,3 +427,103 @@ test.describe('The cash box', () => {
     });
   }
 });
+
+// Daily log returns of ±volatility / √252, so each fund's yearly volatility is that figure.
+const alternating = volatility =>
+  Array.from({ length: 504 }, (_, i) => 100 * (i % 2 ? Math.exp(volatility / Math.sqrt(252)) : 1));
+// AAA swings half as much as BBB over the last year, and as much as it before that.
+const recent = (volatility, earlier) => [
+  ...alternating(earlier).slice(0, 252),
+  ...alternating(volatility).slice(0, 252),
+];
+
+test.describe('Suggesting equal-risk weights', () => {
+  const funds = ['SPY', 'TLT'];
+  const histories = {
+    SPY: { closes: recent(0.1, 0.2) },
+    TLT: { closes: recent(0.2, 0.2) },
+  };
+  const suggestButton = page => page.getByRole('button', { name: 'Suggest equal-risk weights' });
+  const suggested = (page, ticker) => page.getByTestId(`suggested-${ticker}`);
+
+  async function start(page, plan = {}, perTicker = histories) {
+    await mockPrices(page, alternating(0.1), undefined, perTicker);
+    await page.goto('/risk-parity-compass/');
+    const full = planWith({ SPY: 100, TLT: 100 }, { tickers: funds, ...plan });
+    await page.evaluate(s => localStorage.setItem('rpcompass_state', JSON.stringify(s)), full);
+    await page.reload();
+    await openTargets(page);
+  }
+
+  test('shows them beside mine and changes nothing until accepted', async ({ page }) => {
+    await start(page);
+    await type(page, { SPY: '50', TLT: '50' });
+    await suggestButton(page).click();
+    await expect(suggested(page, 'SPY')).toHaveText('66.7%');
+    await expect(suggested(page, 'TLT')).toHaveText('33.3%');
+    await expect(box(page, 'SPY')).toHaveValue('50');
+    const { violations } = await new AxeBuilder({ page }).include('#panel-analysis').analyze();
+    expect(violations).toEqual([]);
+
+    await page.getByRole('button', { name: 'Cancel' }).click();
+    await expect(suggested(page, 'SPY')).toHaveCount(0);
+    await expect(box(page, 'SPY')).toHaveValue('50');
+    await expect(source(page)).toHaveText('Your own weights');
+  });
+
+  test('case 14: accepted weights stay after the look-back period changes', async ({ page }) => {
+    await start(page);
+    await suggestButton(page).click();
+    await page.getByRole('button', { name: 'Use these weights' }).click();
+    await expect(box(page, 'SPY')).toHaveValue('66.7');
+    await expect(box(page, 'TLT')).toHaveValue('33.3');
+    await expect(source(page)).toHaveText(
+      /^Equal risk, suggested on [A-Z][a-z]{2} \d{1,2}, \d{4} from 1y of prices$/
+    );
+    await page.getByRole('button', { name: /Advanced/ }).click();
+    await page.selectOption('#lookback-select', '2y');
+    await analyse(page);
+    await openTargets(page);
+    await expect(box(page, 'SPY')).toHaveValue('66.7');
+    await expect(box(page, 'TLT')).toHaveValue('33.3');
+  });
+
+  test('case 12: leaves my cash target and shares the rest', async ({ page }) => {
+    await start(page);
+    await type(page, { Cash: '10' });
+    await suggestButton(page).click();
+    await expect(suggested(page, 'SPY')).toHaveText('60.0%');
+    await expect(suggested(page, 'TLT')).toHaveText('30.0%');
+    await page.getByRole('button', { name: 'Use these weights' }).click();
+    await expect(box(page, 'Cash')).toHaveValue('10');
+    await expect(total(page)).toHaveText('Total 100.00% ✓');
+  });
+
+  test('is withdrawn when the look-back period or a fund changes', async ({ page }) => {
+    await start(page);
+    await suggestButton(page).click();
+    await expect(suggested(page, 'SPY')).toBeVisible();
+    await page.getByRole('button', { name: /Advanced/ }).click();
+    await page.selectOption('#lookback-select', '2y');
+    await expect(suggested(page, 'SPY')).toHaveCount(0);
+  });
+
+  test('names a fund without price history and changes nothing', async ({ page }) => {
+    await start(page, {}, { ...histories, TLT: null });
+    await type(page, { SPY: '50', TLT: '50' });
+    await suggestButton(page).click();
+    await expect(page.getByTestId('suggestion-problem')).toHaveText(
+      'No suggestion: TLT has no price history.'
+    );
+    await expect(suggested(page, 'SPY')).toHaveCount(0);
+    await expect(box(page, 'SPY')).toHaveValue('50');
+  });
+
+  test('the two columns fit a phone at 130% text', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 800 });
+    await start(page, { prefs: { sharesNoticeSeen: true, fontScale: 1.3 } });
+    await suggestButton(page).click();
+    await expect(suggested(page, 'SPY')).toBeVisible();
+    expect(await layoutProblems(card(page))).toEqual([]);
+  });
+});

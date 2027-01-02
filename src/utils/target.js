@@ -79,6 +79,44 @@ export const fromTemplate = (template, day) => ({
   asked: false,
 });
 
+const TENTH = 10; // 0.1%, in hundredths of a percent
+
+/**
+ * Equal-risk `weights` (fractions totalling 1) shared over what the cash weight leaves, in tenths
+ * of a percent: each rounded down, then the largest remainders given 0.1% each. With a cash
+ * target such as 6.25%, the odd hundredths go to the largest remainder.
+ */
+export function roundSuggestion(weights, cash) {
+  const available = WHOLE - units(cash);
+  const shares = Object.entries(weights).map(([ticker, weight]) => {
+    const exact = weight * available;
+    const down = Math.floor(exact / TENTH + 1e-9) * TENTH;
+    return { ticker, down, rest: exact - down };
+  });
+  const largest = [...shares].sort((a, b) => b.rest - a.rest);
+  let left = available - shares.reduce((sum, s) => sum + s.down, 0);
+  for (const s of largest) {
+    if (left < TENTH) break;
+    s.down += TENTH;
+    left -= TENTH;
+  }
+  if (left > 0 && largest.length > 0) largest[0].down += left;
+  return Object.fromEntries(shares.map(s => [s.ticker, s.down / WHOLE]));
+}
+
+/** The target with suggested fund weights, accepted on `day`. My cash target stays. */
+export function fromSuggestion(target, weights, lookback, day) {
+  const cash = target?.weights?.[CASH];
+  return {
+    weights: filled(cash) ? { ...weights, [CASH]: cash } : { ...weights },
+    source: 'equal-risk',
+    templateId: null,
+    setOn: day,
+    lookback,
+    asked: target?.asked ?? false,
+  };
+}
+
 /** Only the entries above 0: a fund at 0% plays no part in a projection. */
 export const weighted = weights =>
   Object.fromEntries(Object.entries(weights).filter(([, weight]) => weight > 0));
