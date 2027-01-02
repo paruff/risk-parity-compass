@@ -1,6 +1,16 @@
 import { describe, it, expect } from 'vitest';
 import { getTemplate } from '../portfolios';
-import { fromTemplate, isSet, setWeight, totalOf, weighted, withFunds } from '../target';
+import {
+  fromSuggestion,
+  fromTemplate,
+  isSet,
+  roundSuggestion,
+  setWeight,
+  totalOf,
+  weighted,
+  withFunds,
+} from '../target';
+import { ercWeights } from '../finance';
 
 // Weights are fractions. Expected totals are added by hand in the comments.
 const target = (weights, source = 'own') => ({
@@ -141,5 +151,62 @@ describe('fromTemplate', () => {
 describe('weighted', () => {
   it('keeps only the weights above 0', () => {
     expect(weighted({ AAA: 0.6, BBB: 0, CCC: null, CASH: 0.4 })).toEqual({ AAA: 0.6, CASH: 0.4 });
+  });
+});
+
+// Cases from docs/changes/147-chosen-target/spec.md.
+describe('roundSuggestion', () => {
+  // Two unrelated funds: equal risk gives weights in inverse proportion to volatility, 2:1 here.
+  const erc = ercWeights({ AAA: 0.1, BBB: 0.2 }, { AAA: { BBB: 0 }, BBB: { AAA: 0 } });
+
+  it('case 11: rounds 2/3 and 1/3 to 66.7% and 33.3%', () => {
+    expect(roundSuggestion(erc, 0)).toEqual({ AAA: 0.667, BBB: 0.333 });
+  });
+
+  it('case 12: the funds share what a 10% cash target leaves', () => {
+    // 2/3 and 1/3 of 90%.
+    expect(roundSuggestion(erc, 0.1)).toEqual({ AAA: 0.6, BBB: 0.3 });
+  });
+
+  it('case 13: gives the leftover tenths to the largest remainders', () => {
+    // Rounded down: 6.6 + 6.0 + 11.7 + 71.7 + 3.7 = 99.7. The three largest remainders are
+    // .077 (11.777), .068 (3.768) and .057 (6.057). Plain rounding would total 100.1.
+    const raw = { A: 0.06645, B: 0.06057, C: 0.11777, D: 0.71753, E: 0.03768 };
+    expect(roundSuggestion(raw, 0)).toEqual({ A: 0.066, B: 0.061, C: 0.118, D: 0.717, E: 0.038 });
+  });
+
+  it('still totals 100% beside a cash target of 6.25%', () => {
+    // 93.75% in thirds is 31.25 each: 31.2 each leaves 0.15, so one gets 0.1 and the first 0.05.
+    const thirds = { A: 1 / 3, B: 1 / 3, C: 1 / 3 };
+    expect(roundSuggestion(thirds, 0.0625)).toEqual({ A: 0.3135, B: 0.312, C: 0.312 });
+  });
+
+  it('gives the funds nothing when all is cash', () => {
+    expect(roundSuggestion(erc, 1)).toEqual({ AAA: 0, BBB: 0 });
+  });
+});
+
+describe('fromSuggestion', () => {
+  const weights = { AAA: 0.667, BBB: 0.333 };
+
+  it('records when and from how much history the weights were suggested', () => {
+    expect(fromSuggestion(undefined, weights, '1y', '2027-01-02')).toEqual({
+      weights,
+      source: 'equal-risk',
+      templateId: null,
+      setOn: '2027-01-02',
+      lookback: '1y',
+      asked: false,
+    });
+  });
+
+  it('keeps the cash target, and only when one was filled in', () => {
+    const own = target({ AAA: 0.5, BBB: 0.4, CASH: 0.1 });
+    expect(fromSuggestion(own, weights, '1y', '2027-01-02').weights).toEqual({
+      ...weights,
+      CASH: 0.1,
+    });
+    const noCash = target({ AAA: 0.6, CASH: null });
+    expect(fromSuggestion(noCash, weights, '1y', '2027-01-02').weights).toEqual(weights);
   });
 });

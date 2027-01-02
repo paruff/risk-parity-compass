@@ -43,6 +43,7 @@ export default function AnalysisTab({
   vols,
   target,
   onWeight,
+  suggestion,
 }) {
   // Cash has a row when it is held or has a target; with no target, its target is 0%.
   // A holding outside the ticker list has a 0% target too, and the trades sell it.
@@ -67,7 +68,13 @@ export default function AnalysisTab({
   return (
     <ErrorBoundary>
       <div role="tabpanel" id="panel-analysis" aria-labelledby="tab-analysis">
-        <TargetEditor S={S} tickers={tickers} target={target} onWeight={onWeight} />
+        <TargetEditor
+          S={S}
+          tickers={tickers}
+          target={target}
+          onWeight={onWeight}
+          suggestion={suggestion}
+        />
 
         {analysisState === 'idle' && (
           <div style={{ color: C.onSurfaceMuted, textAlign: 'center', marginTop: 60 }}>

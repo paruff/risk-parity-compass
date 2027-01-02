@@ -63,7 +63,15 @@ import { dueModules } from './utils/learning';
 import { NO_RATES } from './utils/harvest';
 import PlanTools from './components/PlanTools';
 import { whyIncomplete } from './components/TargetEditor';
-import { fromTemplate, isSet, setWeight, weighted, withFunds } from './utils/target';
+import {
+  fromSuggestion,
+  fromTemplate,
+  isSet,
+  roundSuggestion,
+  setWeight,
+  weighted,
+  withFunds,
+} from './utils/target';
 import RetirementTab from './tabs/RetirementTab';
 import TradesTab from './tabs/TradesTab';
 import AnalysisTab from './tabs/AnalysisTab';
@@ -360,6 +368,43 @@ export default function App() {
       }),
     [tickers, target, lookback, threshold, typedInUse, currentHoldings]
   );
+  // ── Suggested equal-risk weights, shown beside mine until accepted. A suggestion is tagged with
+  // what it was worked out from, so one for other funds, cash or period is never shown.
+  const [suggestion, setSuggestion] = useState(null);
+  const funds = [...new Set(tickers)].filter(t => t !== CASH);
+  const cashTarget = target?.weights[CASH] ?? 0;
+  const suggestionKey = JSON.stringify([funds, lookback, cashTarget]);
+  const shownSuggestion = suggestion?.key === suggestionKey ? suggestion : null;
+  const suggestWeights = async () => {
+    const answer = found => setSuggestion({ key: suggestionKey, ...found });
+    answer({});
+    const settled = await Promise.allSettled(funds.map(t => fetchQuote(t, lookback)));
+    const quotes = settled.map((r, i) => r.value ?? getCachedQuote(funds[i], lookback));
+    const without = funds.filter((_, i) => !quotes[i]);
+    if (without.length > 0) {
+      const have = without.length > 1 ? 'have' : 'has';
+      return answer({
+        problem: `No suggestion: ${without.join(', ')} ${have} no price history.`,
+      });
+    }
+    try {
+      const vols = Object.fromEntries(quotes.map(q => [q.ticker, annualizedVol(q.closes)]));
+      const corr = correlationMatrix(alignCloses(quotes));
+      answer({ weights: roundSuggestion(ercWeights(vols, corr), cashTarget) });
+    } catch (e) {
+      answer({ problem: `No suggestion: ${e.message}.` });
+    }
+  };
+  const suggesting = {
+    shown: shownSuggestion,
+    ask: suggestWeights,
+    accept: () => {
+      setTarget(t => fromSuggestion(t, shownSuggestion.weights, lookback, localDay()));
+      setSuggestion(null);
+    },
+    cancel: () => setSuggestion(null),
+  };
+
   // A typed price counts only while its box is on screen, which is while the quote is stale.
   const overrides = activeOverrides(priceOverrides, staleQuotes);
 
@@ -1414,6 +1459,7 @@ export default function App() {
                 <select
                   ref={lookbackRef}
                   id="lookback-select"
+                  aria-describedby="lookback-help"
                   className="sd-input"
                   style={{ ...S.input, marginBottom: 10 }}
                   value={lookback}
@@ -1423,6 +1469,13 @@ export default function App() {
                     <option key={o}>{o}</option>
                   ))}
                 </select>
+                <div
+                  id="lookback-help"
+                  style={{ fontSize: 13, color: C.onSurfaceMuted, marginBottom: 10 }}
+                >
+                  The price history used for volatility, correlation, the performance chart and
+                  suggested weights. It doesn’t change weights you have set.
+                </div>
 
                 <label style={S.label} htmlFor="threshold-range">
                   <Tooltip tip="Only trade when drift exceeds this % — captures volatility premium above costs">
@@ -1839,6 +1892,7 @@ export default function App() {
               S={S}
               target={target}
               onWeight={changeWeight}
+              suggestion={suggesting}
               analysisState={analysisState}
               corrMatrix={corrMatrix}
               currentCash={totalCash}
