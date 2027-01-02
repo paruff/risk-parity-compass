@@ -115,7 +115,7 @@ export default function AnalysisTab({
               </div>
             )}
             <div style={{ marginTop: 6, color: C.negativeText }}>
-              Yahoo Finance unofficial API may be rate-limiting or blocking requests.{' '}
+              Prices come from a saved snapshot, not a live feed.{' '}
               {retryCountdown > 0
                 ? `Retry in ${retryCountdown}s…`
                 : 'Try again in a minute, or check your ticker symbols.'}
@@ -313,7 +313,7 @@ export default function AnalysisTab({
 
             {/* Prices */}
             <div style={S.card}>
-              <div style={S.cardTitle}>Last Prices (Yahoo Finance)</div>
+              <div style={S.cardTitle}>Last Prices (Saved Snapshot)</div>
               <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}>
                 {tickers.map(t => (
                   <div key={t} style={{ minWidth: 80 }}>

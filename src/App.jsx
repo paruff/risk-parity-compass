@@ -1607,8 +1607,8 @@ export default function App() {
               lineHeight: 1.6,
             }}
           >
-            ⚠ Uses Yahoo Finance unofficial API. Data is for planning only — not financial advice.
-            Verify trades before executing.
+            ⚠ Prices are a saved snapshot, not live quotes. Data is for planning only — not
+            financial advice. Verify trades before executing.
             <div style={{ marginTop: 8, fontSize: 12, color: C.onSurfaceMuted }}>
               v{__VERSION__} ·{' '}
               <a
