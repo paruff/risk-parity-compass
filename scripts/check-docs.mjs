@@ -7,7 +7,15 @@ import { fileURLToPath } from 'node:url';
 
 const STAGES = ['intent.md', 'spec.md', 'plan.md'];
 const FOLDER_NAME = /^\d+-[a-z0-9]+(-[a-z0-9]+)*$/;
-const isAccepted = text => /^\*\*Status:\*\* Accepted\s*$/m.test(text);
+const ACCEPTED = '**Status:** Accepted';
+const withoutFences = text => text.replace(/^\s*(```|~~~)[^]*?^\s*\1.*$/gm, '');
+const isAccepted = text => /^\*\*Status:\*\* Accepted\s*$/m.test(withoutFences(text));
+// Inline links (allowing <spaced paths> and one level of brackets), reference definitions, HTML.
+const LINKS = [
+  /\]\((<[^<>\n]+>|(?:[^()\s]|\([^()\s]*\))+)[^)]*\)/g,
+  /^ {0,3}\[(?!\^)[^\]\n]+\]:[ \t]*(<[^<>\n]+>|\S+)/gm,
+  /<(?:a|img)\s[^>]*?(?<=\s)(?:href|src)=["']([^"']+)["']/gi,
+];
 const isPlaceholder = target => /[<*…]/.test(target);
 
 const isChangeRecord = file => /^docs\/changes\/(?!_template\/)[^/]+\/./.test(file);
@@ -32,19 +40,26 @@ export function pathLookup(files) {
 export function findBrokenLinks(docs, exists) {
   const broken = [];
   for (const [file, source] of Object.entries(docs)) {
-    const text = source.replace(/^\s*(```|~~~)[^]*?^\s*\1.*$/gm, '');
+    const text = withoutFences(source);
     const check = (target, repoPath) => {
       if (!exists(repoPath)) broken.push({ file, target });
     };
-    for (const [, target] of text.replace(/`[^`\n]*`/g, '').matchAll(/\]\(([^)\s]+)[^)]*\)/g)) {
-      if (/^([a-z][a-z+.-]*:|#)/i.test(target) || isPlaceholder(target)) continue;
-      const path = decode(target.split('#')[0]);
-      check(target, posix.normalize(posix.join(posix.dirname(file), path)));
+    const prose = text.replace(/`[^`\n]*`/g, '');
+    for (const [, written] of LINKS.flatMap(pattern => [...prose.matchAll(pattern)])) {
+      const target = written.replace(/^<(.*)>$/, '$1');
+      if (/^([a-z][a-z+.-]*:|#|\/\/)/i.test(target) || isPlaceholder(target)) continue;
+      const path = decode(target.split(/[?#]/)[0]);
+      // A leading slash means the repository root, as on GitHub.
+      const from = path.startsWith('/') ? '.' : posix.dirname(file);
+      check(target, posix.normalize(posix.join(from, path)));
     }
     // A change's plan may name docs it creates or deletes, and it stays as a record.
     if (isChangeRecord(file)) continue;
-    for (const [, target] of text.matchAll(/`(docs\/[^`\s]*)`/g)) {
-      if (!isPlaceholder(target)) check(target, target);
+    for (const [, target] of text.matchAll(/`(docs\/[^`\n]*)`/g)) {
+      const path = target.replace(/(#.*|:\d+(-\d+)?)$/, '');
+      // With a space it is only a path if it ends like a file; otherwise it is a command or prose.
+      if (/\s/.test(path) && !/\.[a-z]+$/i.test(path)) continue;
+      if (!isPlaceholder(path)) check(target, path);
     }
   }
   return broken;
@@ -65,7 +80,10 @@ export function findStageProblems(files) {
     for (const [i, stage] of STAGES.entries()) {
       const before = STAGES[i - 1];
       if (before && `${dir}/${stage}` in files && !isAccepted(files[`${dir}/${before}`] ?? '')) {
-        problems.push(`${dir}/${stage}: needs an accepted ${before} first`);
+        problems.push(
+          `${dir}/${stage}: needs an accepted ${before} first ` +
+            `(its status line must be exactly "${ACCEPTED}")`
+        );
       }
     }
   }

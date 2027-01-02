@@ -77,3 +77,41 @@ it('looks paths up by exact case and includes folders', () => {
   ]);
   expect(['docs/changes/readme.md', 'docs/gone/'].map(has)).toEqual([false, false]);
 });
+
+it.each([
+  ['parentheses in the file name', '[a](notes(1).md)'],
+  ['a query', '[a](spec.md?plain=1#3)'],
+  ['a leading slash, meaning the repository root', '[a](/docs/spec.md)'],
+  ['a backticked path with a section', '`docs/spec.md#3`'],
+  ['a backticked path with a line number', '`docs/spec.md:42` `docs/spec.md:42-51`'],
+  ['a footnote', '[^1]: gone.md'],
+])('does not report a link with %s', (_, text) => {
+  const has = p => ['docs/spec.md', 'docs/notes(1).md'].includes(p);
+  expect(findBrokenLinks({ 'docs/a.md': text }, has)).toEqual([]);
+});
+
+it.each([
+  ['a reference definition', '[a][ref]\n\n[ref]: gone.md', 'gone.md'],
+  ['an HTML link', '<a href="gone.md">a</a>', 'gone.md'],
+  ['an HTML image', '<img alt="a" src="gone.png">', 'gone.png'],
+  ['a link in angle brackets', '[a](<gone file.md>)', 'gone file.md'],
+  ['a backticked path with a space', '`docs/gone file.md`', 'docs/gone file.md'],
+])('reports a missing target in %s', (_, text, target) => {
+  expect(broken(text)).toEqual([target]);
+});
+
+it('finds an existing path that contains a space', () => {
+  expect(broken('[a](<../Known Limitations.md>)\n\n[b]: ../Known%20Limitations.md')).toEqual([]);
+});
+
+it('says what the status line must be when it has extra text', () => {
+  const files = { [`${D}/intent.md`]: `${accepted} (2026-12-26)`, [`${D}/spec.md`]: draft };
+  expect(findStageProblems(files)).toEqual([
+    `${D}/spec.md: needs an accepted intent.md first (its status line must be exactly "${accepted}")`,
+  ]);
+});
+
+it('ignores a status line inside a code block', () => {
+  const files = { [`${D}/intent.md`]: `\`\`\`\n${accepted}\n\`\`\`\n`, [`${D}/spec.md`]: draft };
+  expect(findStageProblems(files)).toHaveLength(1);
+});

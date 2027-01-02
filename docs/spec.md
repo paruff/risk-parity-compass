@@ -62,6 +62,7 @@ Moved to [`prd.md`](prd.md). Section numbers here are kept because other files c
 ## 4. Testing requirements
 
 - **Numeric oracle for every financial output**: expected value computed independently (hand or closed form) at realistic scale (six-figure portfolio, four-figure monthly spend, 30-year horizon).
+- Metric-changing pull requests also update the in-app disclaimers.
 - UI tests assert values (`/^\d+(\.\d+)?%$/`, no `NaN`), never labels alone; an error path must never satisfy an assertion.
 - The price snapshot is mocked everywhere (MSW for unit, route interception for E2E) with monthly dates so history aligns; `real-prices.spec.js` is the one unmocked check and is required post-deploy.
 - Gates before merge: `npm test`, `npm run lint` (0 errors), `npm run format`, `npm run docs:check`, `npm run build`, `npm run test:e2e`, Lighthouse CI (perf ≥ 0.85, a11y ≥ 0.95, best-practices ≥ 0.9, SEO ≥ 0.9).
