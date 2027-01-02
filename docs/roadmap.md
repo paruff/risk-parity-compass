@@ -16,6 +16,7 @@ M1 to M9 have shipped; see [M8](https://github.com/paruff/risk-parity-compass/mi
 
 - Long-bond and commodity series for the long-run history.
 - Grouping the props passed to each tab.
+- Contextual field links from inputs to the Learn tab.
 - Dropping the migration of `shannonsdemon_*` saved data.
 
 ## Changing this file
